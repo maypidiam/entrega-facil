@@ -26,15 +26,6 @@ android {
         jvmTarget = "17"
     }
 
-        compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
     }
@@ -51,15 +42,12 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
 kotlin {
     jvmToolchain(17)
 }
 
-tasks.withType<JavaCompile>().configureEach {
-    sourceCompatibility = "17"
-    targetCompatibility = "17"
-}
-tasks.withType<JavaCompile>().configureEach {
+tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
     sourceCompatibility = "17"
     targetCompatibility = "17"
 }
