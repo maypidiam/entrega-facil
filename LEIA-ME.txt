@@ -1,0 +1,21 @@
+ENTREGA FÁCIL - PROJETO ANDROID
+
+IMPORTANTE:
+- Este pacote contém o código-fonte, não um APK pronto.
+- O APK será gerado pelo GitHub Actions.
+- O arquivo android.yml deve ser copiado para o GitHub criando o caminho:
+  .github/workflows/android.yml
+  (GitHub considera .github uma pasta oculta; por isso ela deve ser criada pelo botão Add file > Create new file.)
+- Depois de enviar os arquivos, abra Actions e execute "Gerar APK Android".
+
+COMO ENVIAR:
+1. Extraia este ZIP no computador.
+2. No GitHub, abra o repositório entrega-facil.
+3. Apague os arquivos antigos se for substituir tudo.
+4. Use Add file > Upload files e envie o conteúdo extraído, sem enviar LEIA-ME se não quiser.
+5. Crie o arquivo .github/workflows/android.yml pelo próprio GitHub e cole o conteúdo de android.yml.
+
+WHATSAPP:
+O app aceita texto compartilhado manualmente pelo WhatsApp. O serviço de notificações é experimental:
+só consegue ler o conteúdo que o Android disponibilizar nas notificações. Não garante leitura integral
+de mensagens de grupos, mensagens antigas, notificações agrupadas ou prévias ocultas.
