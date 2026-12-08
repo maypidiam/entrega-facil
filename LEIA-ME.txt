@@ -1,0 +1,44 @@
+ENTREGA FÁCIL - VERSÃO 2.1
+
+Projeto Android em Kotlin + Jetpack Compose. Os dados ficam salvos localmente no aparelho.
+Esta versão mantém a leitura experimental de notificações do WhatsApp e a importação manual de texto compartilhado.
+
+RECURSOS INCLUÍDOS:
+- Cadastro, edição e exclusão de pedidos; data, horário, endereço, bairro e observações.
+- Abas de pedidos pendentes e entregues; reabrir pedido; compartilhar um ou vários pedidos da aba.
+- Atalho para WhatsApp do cliente e escolha entre Waze e Google Maps para navegar até o endereço.
+- Ação de rota com escolha entre Waze (navega até o último destino) e Google Maps (rota com paradas, até 10 endereços).
+- Cadastro de pessoas com foto, telefone e função de entregador, vendedor ou ambas.
+- Valores individuais por entregador e seleção opcional de vários entregadores ao concluir.
+- Seleção opcional de vendedor ao concluir; nenhum responsável é obrigatório.
+- Fotos/identificação dos responsáveis nos cartões de entregas concluídas.
+- Cadastro de camas e comissão fixa configurável por modelo.
+- Registro de vendas com produto, preço, vendedor opcional e comissão congelada no registro.
+- Painel financeiro, resumo por pessoa e calendário com filtros mensais e semanais.
+- Tema claro/escuro.
+- Migração automática dos pedidos salvos na versão anterior.
+
+LIMITAÇÕES IMPORTANTES:
+- O aplicativo funciona offline para cadastro e consulta. WhatsApp, Messenger, compartilhamento e mapas precisam dos aplicativos/serviços correspondentes.
+- O compartilhamento envia uma cópia em texto; não sincroniza os dados entre aparelhos.
+- O Waze recebe o endereço do pedido ou o último destino da rota; ele não recebe a sequência completa de várias paradas nesta versão. Para rota com várias paradas, escolha Google Maps. A otimização automática da ordem dos pontos depende do Google Maps.
+- A leitura de notificações do WhatsApp é experimental e depende do conteúdo que o Android expõe nas notificações; não lê o histórico do grupo.
+- Fotos escolhidas ficam como referência local do aparelho; não são transferidas junto com o texto compartilhado.
+
+GERAR APK PELO GITHUB:
+1. Extraia o ZIP.
+2. Envie o conteúdo para o repositório entrega-facil, substituindo os arquivos antigos.
+3. Confirme que o arquivo .github/workflows/android.yml foi enviado.
+4. Abra a aba Actions no GitHub e aguarde o fluxo "Gerar APK Android" terminar.
+5. Baixe o artefato EntregaFacil-APK e instale app-debug.apk no Android.
+
+O projeto usa Java 17, Gradle 8.9 e Android Gradle Plugin 8.7.3.
+
+
+VERSÃO 2.3 - CORREÇÕES
+- Abertura de conversa do WhatsApp com normalização do telefone brasileiro e tentativa do WhatsApp/WhatsApp Business.
+- Financeiro com filtro por mês (campo vazio mostra todo o histórico), faturamento total, valores a pagar à equipe e saldo após repasses.
+- Valores de vendas vinculadas a pedidos são contabilizados uma única vez; pedidos entregues sem produto vinculado usam o valor informado no pedido.
+
+
+VERSÃO 2.6: consulte LEIA-ME-ATUALIZACAO.txt para as novas funções, migração e passos de teste.
