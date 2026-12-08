@@ -1,0 +1,11 @@
+ENTREGA FACIL - VERSAO 14 (2.9)
+
+Correcoes desta versao:
+1. Importacao de pedidos do WhatsApp mais tolerante a variacoes nos nomes dos campos (cliente/nome, telefone/celular/WhatsApp, endereco/rua, bairro, pedido/produto, valor/total, data e horario).
+2. Se a mensagem nao vier em formato reconhecido, o texto integral e importado em Produto / observacoes para nao perder o conteudo. Complete ou ajuste os campos depois de importar.
+3. Se a mensagem nao trouxer data, o pedido recebe a data que esta selecionada no calendario de Pedidos.
+4. Campo de colagem limitado visualmente a quatro linhas; textos longos podem ser rolados dentro do proprio campo, mantendo os botoes Interpretar e importar e Limpar acessiveis.
+5. Formulario Novo pedido / Editar pedido usa uma lista rolavel com os botoes Salvar e Cancelar fixos no rodape do dialogo.
+
+Para atualizar, substitua os arquivos do projeto pelos arquivos desta pasta, preservando o workflow .github. O APK deve ser gerado pelo GitHub Actions.
+A compilacao Android nao foi executada neste ambiente porque o Gradle nao esta instalado; valide pelo GitHub Actions antes de instalar no telefone.

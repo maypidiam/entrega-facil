@@ -1,0 +1,13 @@
+ENTREGA FÁCIL - CORREÇÃO DA DATA DE CONCLUSÃO (v15)
+
+Ao marcar um pedido como entregue, o aplicativo agora grava deliveredAt usando a data do próprio pedido (order.date), em vez de usar sempre a data atual do telefone.
+
+Exemplo:
+- Pedido cadastrado para 07/12: ao concluir, permanece na aba Entregues de 07/12.
+- Pedido cadastrado para 08/12: ao concluir, aparece na aba Entregues de 08/12.
+- Pedidos de datas futuras ou passadas mantêm a data selecionada no cadastro.
+
+A data é gravada ao meio-dia no fuso horário local para evitar mudança de dia por conversões UTC/meia-noite.
+A data original do pedido permanece intacta. O filtro da lista e o financeiro continuam usando deliveredAt para pedidos concluídos.
+
+Atenção: o projeto foi atualizado, mas a compilação Android precisa ser validada pelo GitHub Actions.
