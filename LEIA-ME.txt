@@ -30,7 +30,7 @@ GERAR APK PELO GITHUB:
 2. Envie o conteúdo para o repositório entrega-facil, substituindo os arquivos antigos.
 3. Confirme que o arquivo .github/workflows/android.yml foi enviado.
 4. Abra a aba Actions no GitHub e aguarde o fluxo "Gerar APK Android" terminar.
-5. Baixe o artefato EntregaFacil-APK e instale app-debug.apk no Android.
+5. Baixe o artefato EntregaFacil-APK-assinado e instale app-release.apk no Android.
 
 O projeto usa Java 17, Gradle 8.9 e Android Gradle Plugin 8.7.3.
 
@@ -41,4 +41,6 @@ VERSÃO 2.3 - CORREÇÕES
 - Valores de vendas vinculadas a pedidos são contabilizados uma única vez; pedidos entregues sem produto vinculado usam o valor informado no pedido.
 
 
-VERSÃO 2.6: consulte LEIA-ME-ATUALIZACAO.txt para as novas funções, migração e passos de teste.
+VERSÃO 3.1 / V16: consulte LEIA-ME-ATUALIZACAO-V16.txt para as novas funções, limitações e passos de teste.
+
+A versão 3.1 mantém o mesmo applicationId para permitir atualização sobre a instalação anterior. O workflow de GitHub Actions gera app-release.apk assinado e requer os Secrets de assinatura configurados no repositório.

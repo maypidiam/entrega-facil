@@ -26,7 +26,7 @@ object OrderStore {
                 }, deliveredAt=o.optLong("deliveredAt"), productId=o.optLong("productId"), productName=o.optString("productName"),
                 salePrice=o.optDouble("salePrice"), bedItems=List(beds.length()) { i ->
                     val b=beds.getJSONObject(i); BedLine(b.optLong("productId"),b.optString("name"),b.optInt("quantity",1),b.optDouble("unitCommission"),b.optDouble("unitPrice"))
-                }, paymentMethod=o.optString("paymentMethod"), paymentInstallments=o.optInt("paymentInstallments", 1).coerceIn(1,12)
+                }, paymentMethod=o.optString("paymentMethod"), paymentInstallments=o.optInt("paymentInstallments", 1).coerceIn(1,12), sortOrder=o.optInt("sortOrder", 0)
             )
         }
         if (current == null && loaded.isNotEmpty()) saveOrders(c, loaded)
@@ -43,7 +43,7 @@ object OrderStore {
                 .put("delivered",x.delivered).put("sellerId",x.sellerId).put("sellerName",x.sellerName).put("sellerPhoto",x.sellerPhoto)
                 .put("sellerCommission",x.sellerCommission).put("deliveryPeople",ps).put("deliveredAt",x.deliveredAt)
                 .put("productId",x.productId).put("productName",x.productName).put("salePrice",x.salePrice).put("bedItems",bs)
-                .put("paymentMethod",x.paymentMethod).put("paymentInstallments",x.paymentInstallments))
+                .put("paymentMethod",x.paymentMethod).put("paymentInstallments",x.paymentInstallments).put("sortOrder",x.sortOrder))
         }
         prefs(c).edit().putString("orders",a.toString()).commit()
     }

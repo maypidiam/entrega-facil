@@ -1,0 +1,77 @@
+ENTREGA FÁCIL — V16 / VERSÃO 3.1
+Base: EntregaFacilAndroid-v15-correcao-data-entrega.zip
+Application ID mantido: com.entregafacil.app
+versionCode: 13
+
+ALTERAÇÕES INCLUÍDAS NESTA ATUALIZAÇÃO
+
+1. CARTÕES DE PEDIDOS
+- Cartões com mais espaçamento e destaque para nome do cliente e bairro.
+- Toque no cartão para ampliar/recolher os detalhes.
+- Pressionar e segurar para arrastar e mudar a ordem dos pedidos do dia.
+- Ordem manual salva localmente.
+- Produto cadastrado aparece no detalhe do pedido; quando o campo de observação estiver vazio, o nome da cama selecionada também é usado nele.
+
+2. IMPORTAÇÃO DO WHATSAPP
+- Parser aceita vários pedidos no mesmo texto e tenta separar por cabeçalhos repetidos de cliente, telefones repetidos e separadores.
+- Reconhece rótulos em diferentes formatos e campos na mesma linha, incluindo exportação de conversa com data/hora e nome do remetente.
+- Procura cliente, telefone, endereço, bairro, produto, valor, pagamento, data, horário e parcelas.
+- Reconhece cartão de crédito com parcelas de 1x a 12x, quando essa informação aparece no texto.
+- Ao encontrar uma cama cadastrada no texto, associa o produto, nome, preço e comissão padrão ao pedido importado.
+- Antes de salvar, abre uma tela de conferência com campos editáveis e alerta para informações principais não identificadas.
+- Ignora possíveis duplicados com mesmo telefone, data e produto/detalhes.
+- Ao compartilhar texto com o Entrega Fácil pelo Android, aceita conteúdo de ACTION_SEND e ACTION_SEND_MULTIPLE.
+- A captura de notificações não salva mais fragmentos isolados sem dados mínimos; para pedidos divididos em mensagens, usar a importação em lote copiando/compartilhando o conjunto de mensagens.
+
+3. COMISSÃO DE VENDEDOR
+- Na finalização, selecionar o vendedor abre campo de comissão.
+- O campo recebe a comissão da cama associada ao pedido, mas pode ser alterado manualmente antes de concluir.
+- A regra também funciona para pedidos importados quando o parser consegue associar a cama cadastrada.
+
+4. FINANCEIRO
+- Resumos mais diretos para valores de entregas, valores brutos das vendas de camas e total a pagar.
+- No resumo por funcionário, separar entregas, valor vendido e comissão do vendedor.
+- Mantidos os filtros de período e seleção de funcionários já existentes.
+
+5. COMPARTILHAMENTO INDIVIDUAL
+- A lista de compartilhamento apresenta cada pedido separadamente.
+- Cada botão abre o compartilhamento de apenas um pedido, sem juntar vários pedidos na mesma mensagem.
+
+6. BAIRROS, REGIÕES E MAPA
+- Catálogo offline ampliado com bairros de Fortaleza e municípios da Região Metropolitana.
+- Agrupamento inicial por região e município.
+- A tela de regiões tenta geocodificar endereços com o serviço de localização do Android e classificar Norte/Sul/Leste/Oeste em relação ao centro de Fortaleza.
+- Se a geocodificação não estiver disponível, usa a classificação aproximada do catálogo offline.
+- A partir de cada grupo é possível abrir a rota no Google Maps; Waze continua disponível para navegação até o destino.
+
+LIMITAÇÕES IMPORTANTES / TESTES NECESSÁRIOS
+- A separação de mensagens muito ambíguas não é infalível. O app não deve inventar dados; revise os campos na tela de conferência antes de salvar.
+- A lista offline de bairros é uma base de reconhecimento, não substitui os limites oficiais completos em formato GIS. A posição mais precisa depende da geocodificação do endereço e da disponibilidade do serviço do Android.
+- O agrupamento por pontos próximos e otimização automática de rota entre vários endereços ainda precisam de validação prática no aparelho.
+- A captura de notificações do WhatsApp é limitada ao conteúdo que o Android entrega. Ela não lê o histórico do grupo e não consegue reconstruir com segurança várias mensagens fragmentadas separadamente; para isso, use a importação em lote.
+- O projeto não foi compilado integralmente neste ambiente porque não havia Android SDK/Gradle instalados. Os arquivos Kotlin puros do parser e do catálogo foram compilados e testados isoladamente. A compilação Android precisa ser validada no GitHub Actions antes de instalar o APK.
+- Não desinstale a versão anterior antes de testar a atualização, para preservar os dados locais. Faça cópia/backup dos dados importantes antes da instalação.
+
+COMO GERAR O APK PELO GITHUB
+1. Extraia este ZIP.
+2. Envie o conteúdo da pasta ef11work para a raiz do repositório entrega-facil, substituindo os arquivos antigos.
+3. Mantenha a pasta oculta .github/workflows/android.yml.
+4. No GitHub, abra Actions e execute "Gerar APK Android" (ou aguarde o fluxo após o push).
+5. O workflow atual gera APK release assinado e exige os Secrets de assinatura já configurados: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD.
+6. Baixe o artefato EntregaFacil-APK-assinado e instale o app-release.apk.
+
+TESTE RÁPIDO APÓS INSTALAR
+- Importar um texto com dois ou mais pedidos, conferir os campos e salvar.
+- Testar pedido com cartão de crédito 6x e outro com Pix.
+- Importar um pedido com nome de cama existente e verificar nome, foto, preço e comissão.
+- Finalizar com vendedor, alterar a comissão e conferir o Financeiro.
+- Arrastar um cartão para cima/baixo, fechar e reabrir o app e conferir a ordem.
+- Tocar no cartão e verificar a expansão.
+- Compartilhar três pedidos e enviar cada um em mensagens separadas.
+- Abrir Regiões com endereços de bairros e municípios diferentes.
+- Confirmar que pedidos entregues continuam salvos após atualizar e reabrir o app.
+
+REFERÊNCIAS TERRITORIAIS USADAS PARA O CATÁLOGO
+- Prefeitura de Fortaleza / Ipplan: https://fortalezaembairros.fortaleza.ce.gov.br/ (plataforma municipal que informa os 121 bairros).
+- Mapa das Regionais e bairros: https://acervo.fortaleza.ce.gov.br/download-file/documentById?id=19030ee5-e5b2-4f30-a627-69caae1ee6f6
+- Composição da Região Metropolitana (19 municípios): https://www2.ipece.ce.gov.br/atlas/capitulo1/11/pdf/regiao_metropolitana_fortaleza.pdf

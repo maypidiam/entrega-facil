@@ -22,7 +22,8 @@ data class Order(
     val salePrice: Double = 0.0,
     val bedItems: List<BedLine> = emptyList(),
     val paymentMethod: String = "",
-    val paymentInstallments: Int = 1
+    val paymentInstallments: Int = 1,
+    val sortOrder: Int = 0
 )
 
 data class BedLine(
