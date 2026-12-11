@@ -53,7 +53,19 @@ object OrderStore {
     }
     fun savePeople(c: Context, list: List<Person>) { val a=JSONArray(); list.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("phone",it.phone).put("photo",it.photo).put("driver",it.isDriver).put("seller",it.isSeller).put("fee",it.deliveryFee)) }; prefs(c).edit().putString("people",a.toString()).commit() }
     fun loadBeds(c: Context)=readArray(prefs(c).getString("beds", oldPrefs(c).getString("beds","[]"))) { o -> BedProduct(o.optLong("id"),o.optString("name"),o.optDouble("commission"),o.optDouble("price"),o.optString("photo")) }
-    fun saveBeds(c: Context, list: List<BedProduct>) { val a=JSONArray(); list.forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("commission",it.commission).put("price",it.price).put("photo",it.photo)) }; prefs(c).edit().putString("beds",a.toString()).commit() }
+    fun saveBeds(c: Context, list: List<BedProduct>) {
+        try {
+            val a=JSONArray()
+            list.forEach { bed ->
+                a.put(JSONObject().put("id",bed.id).put("name",bed.name).put("commission",bed.commission)
+                    .put("price",bed.price).put("photo",bed.photo))
+            }
+            // apply() atualiza a memória imediatamente e grava em segundo plano, evitando bloquear a tela.
+            prefs(c).edit().putString("beds",a.toString()).apply()
+        } catch (_: Exception) {
+            // Mantém o app aberto mesmo se o armazenamento falhar; o chamador pode tentar novamente.
+        }
+    }
     fun loadSales(c: Context)=readArray(prefs(c).getString("sales", oldPrefs(c).getString("sales","[]"))) { o -> Sale(o.optLong("id"),o.optString("customer"),o.optString("phone"),o.optLong("productId"),o.optString("productName"),o.optDouble("price"),o.optDouble("commission"),o.optLong("sellerId"),o.optString("sellerName"),o.optString("sellerPhoto"),o.optString("date"),o.optString("notes")) }
     fun saveSales(c: Context, list: List<Sale>) { val a=JSONArray(); list.forEach { s -> a.put(JSONObject().put("id",s.id).put("customer",s.customer).put("phone",s.phone).put("productId",s.productId).put("productName",s.productName).put("price",s.price).put("commission",s.commission).put("sellerId",s.sellerId).put("sellerName",s.sellerName).put("sellerPhoto",s.sellerPhoto).put("date",s.date).put("notes",s.notes)) }; prefs(c).edit().putString("sales",a.toString()).commit() }
 

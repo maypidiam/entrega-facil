@@ -1,0 +1,24 @@
+ENTREGA FÁCIL — VERSÃO 18 / 3.3
+
+CORREÇÕES DESTA VERSÃO
+1. Removida a opção separada “Ver rotas” do menu de pedidos. A navegação de entregas por região continua disponível dentro de Regiões.
+2. Corrigida a ação “Abrir esta região no mapa”: o Google Maps é aberto diretamente, usando a localização atual como origem e os endereços da região como paradas, sem abrir uma segunda janela intermediária.
+3. Restaurado o cartão de entrega no formato anterior: cartão maior, expansão dentro da lista, mais informações visíveis e fotos dos entregadores/vendedor nas entregas concluídas.
+4. Calendário de Pedidos com cores mais fortes: verde para entregues, laranja para pendentes, roxo quando há os dois tipos no mesmo dia e azul para o dia selecionado.
+5. Calendário do Financeiro usa as mesmas cores e ciano para datas que têm somente vendas registradas.
+6. Edição do catálogo de camas reforçada: as fotos escolhidas são copiadas para o armazenamento interno do aplicativo, redimensionadas e comprimidas antes de salvar, evitando depender de uma permissão temporária do seletor de arquivos.
+7. A gravação do catálogo de camas passou a usar escrita assíncrona no SharedPreferences para não bloquear a interface durante o salvamento.
+
+OBSERVAÇÕES IMPORTANTES
+- O mapa usa até 10 endereços de pedidos selecionados na região. A quantidade de paradas efetivamente exibida pode depender da versão do Google Maps instalada.
+- A opção “Mapa” individual de cada cartão continua oferecendo Waze ou Google Maps. A navegação por vários endereços é encaminhada ao Google Maps.
+- O cartão voltou à expansão na própria lista, com as fotos de quem entregou quando o pedido está concluído.
+- A versão do aplicativo foi elevada para versionCode 15 / versionName 3.3.
+- A compilação Android completa ainda precisa ser validada pelo GitHub Actions. Este ambiente não possui Android SDK/Gradle instalados; não afirmar que o APK já foi compilado.
+
+INSTALAÇÃO
+1. Extraia o ZIP.
+2. Envie o conteúdo da pasta ef11work ao repositório GitHub, substituindo os arquivos existentes.
+3. Mantenha .github/workflows/android.yml; ele não precisa ser alterado.
+4. Faça Commit changes e execute Actions para gerar o APK assinado.
+5. Não desinstale a versão anterior antes de instalar a nova, para preservar os dados locais.

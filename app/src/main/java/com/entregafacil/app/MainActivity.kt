@@ -3,6 +3,10 @@ package com.entregafacil.app
 import android.content.Intent
 import android.location.Geocoder
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.File
+import java.io.FileOutputStream
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -125,7 +129,6 @@ class MainActivity : ComponentActivity() {
         var shareQueue by remember { mutableStateOf<List<Order>>(emptyList()) }
         var importPreview by remember { mutableStateOf<List<Order>>(emptyList()) }
         var showRegions by remember { mutableStateOf(false) }
-        var selectedOrderDetail by remember { mutableStateOf<Order?>(null) }
         var ordersMenuExpanded by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             while(true) {
@@ -210,7 +213,6 @@ class MainActivity : ComponentActivity() {
                             }) { Icon(Icons.Default.Refresh,"Atualizar pedidos") }
                             Box { IconButton(onClick={ordersMenuExpanded=true}) { Icon(Icons.Default.MoreVert,"Mais opções") }
                                 DropdownMenu(expanded=ordersMenuExpanded,onDismissRequest={ordersMenuExpanded=false}) {
-                                    DropdownMenuItem(text={Text("Ver rotas")},leadingIcon={Icon(Icons.Default.Route,null)},onClick={ordersMenuExpanded=false;openRoute(orders.filter{!it.delivered && orderDay(it)==filterDate})})
                                     DropdownMenuItem(text={Text("Regiões")},leadingIcon={Icon(Icons.Default.Explore,null)},onClick={ordersMenuExpanded=false;showRegions=true})
                                     DropdownMenuItem(text={Text("Compartilhar pedidos")},leadingIcon={Icon(Icons.Default.Share,null)},onClick={ordersMenuExpanded=false;shareQueue=orders.filter{it.delivered==deliveredTab && orderDay(it)==filterDate}.sortedBy{it.sortOrder}})
                                 }
@@ -228,11 +230,16 @@ class MainActivity : ComponentActivity() {
                                 (0 until count/7).forEach { w -> Row(Modifier.fillMaxWidth()) { (0..6).forEach { d ->
                                     val n=w*7+d-offset+1
                                     if(n in 1..visibleMonth.lengthOfMonth()) {
-                                        val date=visibleMonth.atDay(n).toString(); val has=orders.any{orderDay(it)==date}
-                                        Surface(Modifier.weight(1f).padding(2.dp).aspectRatio(1f).clickable{filterDate=date},shape=RoundedCornerShape(9.dp),color=when { filterDate==date->MaterialTheme.colorScheme.primaryContainer; date==today()->MaterialTheme.colorScheme.tertiaryContainer; has->MaterialTheme.colorScheme.secondaryContainer; else->MaterialTheme.colorScheme.surfaceVariant }) { Box(contentAlignment=Alignment.Center) { Text(n.toString(),fontWeight=if(has||filterDate==date)FontWeight.Bold else FontWeight.Normal) } }
+                                        val date=visibleMonth.atDay(n).toString()
+                                        val hasDelivered=orders.any{it.delivered && orderDay(it)==date}
+                                        val hasPending=orders.any{!it.delivered && orderDay(it)==date}
+                                        val has=hasDelivered||hasPending
+                                        val tileColor=when { filterDate==date->Color(0xFF1769E0); hasDelivered&&hasPending->Color(0xFF7C3AED); hasDelivered->Color(0xFF16A34A); hasPending->Color(0xFFF59E0B); date==today()->Color(0xFF334155); else->MaterialTheme.colorScheme.surfaceVariant }
+                                        val tileText=if(has||filterDate==date||date==today()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                        Surface(Modifier.weight(1f).padding(2.dp).aspectRatio(1f).clickable{filterDate=date},shape=RoundedCornerShape(9.dp),color=tileColor) { Box(contentAlignment=Alignment.Center) { Text(n.toString(),color=tileText,fontWeight=if(has||filterDate==date)FontWeight.ExtraBold else FontWeight.Normal) } }
                                     } else Spacer(Modifier.weight(1f).aspectRatio(1f))
                                 } } }
-                                Text("Hoje: azul • Selecionado: destaque principal • Com registros: destaque secundário",style=MaterialTheme.typography.labelSmall)
+                                Text("Verde: entregues • Laranja: pendentes • Roxo: os dois • Azul: selecionado",style=MaterialTheme.typography.labelSmall)
                                 TextButton(onClick={filterDate=today();visibleMonth=YearMonth.now();calendarMode=false}) { Text("Voltar para hoje") }
                             }
                             Text("${if(filterDate==today()) "Hoje, " else "Data selecionada: "}${displayDate(filterDate)}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
@@ -308,7 +315,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 OrderCard(o,reorderModifier,
-                                onOpen={selectedOrderDetail=o}, onEdit={editingOrder=o;showOrder=true}, onFinish={finalizing=o}, onReopen={saveOrders(orders.map{if(it.id==o.id)it.copy(delivered=false,deliveredAt=0L) else it})},
+                                onEdit={editingOrder=o;showOrder=true}, onFinish={finalizing=o}, onReopen={saveOrders(orders.map{if(it.id==o.id)it.copy(delivered=false,deliveredAt=0L) else it})},
                                 onDelete={saveOrders(orders.filterNot{it.id==o.id})}, onShare={shareText(listOf(o),"Pedido")}, onWhats={openWhatsApp(o.phone)}, onMap={openMap(o)})
                             } }
                         }
@@ -343,16 +350,21 @@ class MainActivity : ComponentActivity() {
                                     val day=week*7+col-offset+1
                                     if(day in 1..financeMonth.lengthOfMonth()) {
                                         val date=financeMonth.atDay(day).toString()
-                                        val recorded=orders.any{orderDay(it)==date} || sales.any{it.date==date}
+                                        val hasDelivered=orders.any{it.delivered && orderDay(it)==date}
+                                        val hasPending=orders.any{!it.delivered && orderDay(it)==date}
+                                        val hasSales=sales.any{it.date==date}
+                                        val recorded=hasDelivered||hasPending||hasSales
                                         val chosen=date in financeDates.split(",").filter{it.isNotBlank()}
+                                        val tileColor=when { chosen->Color(0xFF1769E0); hasDelivered&&hasPending->Color(0xFF7C3AED); hasDelivered->Color(0xFF16A34A); hasPending->Color(0xFFF59E0B); hasSales->Color(0xFF0891B2); else->MaterialTheme.colorScheme.surfaceVariant }
+                                        val tileText=if(recorded||chosen) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                                         Surface(Modifier.weight(1f).padding(2.dp).aspectRatio(1f).clickable {
                                             val set=financeDates.split(",").filter{it.isNotBlank()}.toMutableSet()
                                             if(!set.add(date)) set.remove(date)
                                             financeDates=set.sorted().joinToString(","); financeStart="";financeEnd=""
-                                        },shape=RoundedCornerShape(9.dp),color=when { chosen->MaterialTheme.colorScheme.primaryContainer; recorded->MaterialTheme.colorScheme.secondaryContainer; else->MaterialTheme.colorScheme.surfaceVariant }) { Box(contentAlignment=Alignment.Center) { Text(day.toString(),fontWeight=if(chosen||recorded)FontWeight.Bold else FontWeight.Normal) } }
+                                        },shape=RoundedCornerShape(9.dp),color=tileColor) { Box(contentAlignment=Alignment.Center) { Text(day.toString(),color=tileText,fontWeight=if(chosen||recorded)FontWeight.ExtraBold else FontWeight.Normal) } }
                                     } else Spacer(Modifier.weight(1f).aspectRatio(1f))
                                 } } }
-                                Text("Toque nos dias para selecionar ou desmarcar. Dias com registros ficam destacados.",style=MaterialTheme.typography.labelSmall)
+                                Text("Verde: entregues • Laranja: pendentes • Roxo: ambos • Azul: selecionado • Ciano: vendas",style=MaterialTheme.typography.labelSmall)
                             }
                             TextButton(onClick={financeStart="";financeEnd="";financeDates="";financePeople=emptySet()}) { Text("Limpar filtros") }
                             Text("Filtrar por funcionário (nenhum selecionado = todos)",style=MaterialTheme.typography.titleSmall)
@@ -407,12 +419,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        selectedOrderDetail?.let { detail -> OrderDetailDialog(detail,
-            onDismiss={selectedOrderDetail=null},
-            onEdit={selectedOrderDetail=null;editingOrder=detail;showOrder=true},
-            onFinish={selectedOrderDetail=null;finalizing=detail},
-            onMap={openMap(detail)}, onWhats={openWhatsApp(detail.phone)}, onShare={shareText(listOf(detail),"Pedido")},
-            onReopen={saveOrders(orders.map{if(it.id==detail.id)it.copy(delivered=false,deliveredAt=0L) else it});selectedOrderDetail=null}) }
         if(showOrder) OrderDialog(editingOrder, beds, filterDate, onDismiss={showOrder=false}, onSave={o -> saveOrders(if(editingOrder==null) orders+o else orders.map{if(it.id==o.id)o else it}); showOrder=false})
         if(importPreview.isNotEmpty()) ImportReviewDialog(importPreview,onDismiss={importPreview=emptyList()},onConfirm={reviewed ->
             val baseId=System.currentTimeMillis()*1000L
@@ -513,23 +519,15 @@ class MainActivity : ComponentActivity() {
                 .filter{it.isNotBlank()}.distinct().joinToString(", ")
         }.filter{it.isNotBlank()}.take(10)
         if(destinations.isEmpty()) {
-            android.widget.Toast.makeText(this,"Nenhum pedido selecionado tem endereço suficiente para montar a rota.",android.widget.Toast.LENGTH_LONG).show(); return
+            android.widget.Toast.makeText(this,"Os pedidos desta região não têm endereço suficiente para abrir o mapa.",android.widget.Toast.LENGTH_LONG).show()
+            return
         }
-        val origin=Uri.encode(destinations.first())
+        // Sem origem explícita: o Maps usa a localização atual e inclui todos os pedidos como paradas.
         val destination=Uri.encode(destinations.last())
-        val waypoints=destinations.drop(1).dropLast(1).joinToString("|") { Uri.encode(it) }
-        val mapsUrl=if(destinations.size==1) "https://www.google.com/maps/dir/?api=1&destination=$destination&travelmode=driving" else
-            "https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$destination"+
-                (if(waypoints.isNotBlank()) "&waypoints=$waypoints" else "")+"&travelmode=driving&dir_action=navigate"
-        val firstWaze=Uri.encode(destinations.first())
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Rota com ${destinations.size} entrega(s)")
-            .setMessage("O Google Maps receberá a primeira entrega como origem e as demais como paradas. O Waze aceita apenas um destino por navegação; ele será aberto para a primeira entrega.")
-            .setItems(arrayOf("Google Maps — todas as paradas", "Waze — primeira entrega")) { _, which ->
-                if(which==0) launchNavigation(mapsUrl, "com.google.android.apps.maps") else launchNavigation("https://waze.com/ul?q=$firstWaze&navigate=yes", "com.waze")
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        val waypoints=destinations.dropLast(1).joinToString("|") { Uri.encode(it) }
+        val mapsUrl="https://www.google.com/maps/dir/?api=1&destination=$destination"+
+            (if(waypoints.isNotBlank()) "&waypoints=$waypoints" else "")+"&travelmode=driving&dir_action=navigate"
+        launchNavigation(mapsUrl,"com.google.android.apps.maps")
     }
 
     private fun launchNavigation(url: String, packageName: String) {
@@ -654,19 +652,47 @@ private suspend fun resolveOrderRegion(context: android.content.Context, order: 
 
 @Composable private fun EmptyState(msg:String) { Box(Modifier.fillMaxWidth().padding(32.dp),contentAlignment=Alignment.Center) { Text(msg,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
 @Composable private fun SummaryCard(title:String,value:String,detail:String) { Card(Modifier.fillMaxWidth().padding(vertical=5.dp)) { Column(Modifier.padding(15.dp)) { Text(title,style=MaterialTheme.typography.labelLarge); Text(value,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary); Text(detail,style=MaterialTheme.typography.bodySmall) } } }
-@Composable private fun OrderCard(o:Order,modifier:Modifier=Modifier,onOpen:()->Unit,onEdit:()->Unit,onFinish:()->Unit,onReopen:()->Unit,onDelete:()->Unit,onShare:()->Unit,onWhats:()->Unit,onMap:()->Unit) {
-    Card(modifier.fillMaxWidth().clickable(onClick=onOpen)) {
-        Column(Modifier.padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+@Composable private fun OrderCard(o:Order,modifier:Modifier=Modifier,onEdit:()->Unit,onFinish:()->Unit,onReopen:()->Unit,onDelete:()->Unit,onShare:()->Unit,onWhats:()->Unit,onMap:()->Unit) {
+    var expanded by remember(o.id) { mutableStateOf(false) }
+    Card(modifier.fillMaxWidth().animateContentSize().clickable { expanded=!expanded }) {
+        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                     Text(o.customer.ifBlank{"Cliente não identificado"},style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold)
-                    Text(listOf(o.neighborhood,o.city).filter{it.isNotBlank()}.joinToString(" • ").ifBlank{"Local não informado"},style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+                    Text(o.neighborhood.ifBlank{"Bairro não informado"},style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+                    if(o.city.isNotBlank()) Text(o.city,style=MaterialTheme.typography.bodySmall)
                     Text("${o.date} ${o.time}",style=MaterialTheme.typography.labelSmall)
                 }
-                AssistChip(onClick=onOpen,label={Text(if(o.delivered)"Entregue" else "Pendente")},leadingIcon={Icon(if(o.delivered)Icons.Default.CheckCircle else Icons.Default.Schedule,null)})
+                AssistChip(onClick={expanded=!expanded},label={Text(if(o.delivered)"Entregue" else "Pendente")},leadingIcon={Icon(if(o.delivered)Icons.Default.CheckCircle else Icons.Default.Schedule,null)})
             }
-            Text("Toque para abrir o pedido em primeiro plano",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement=Arrangement.spacedBy(1.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(expanded) {
+                if(o.delivered) Text("Entregue em: ${if(o.deliveredAt>0) displayDate(orderDay(o)) else "Data antiga não registrada"}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+                if(o.address.isNotBlank()) Text("Endereço: ${o.address}")
+                if(o.phone.isNotBlank()) Text("Contato 1: ${o.phone}")
+                if(o.contact2.isNotBlank()) Text("Contato 2: ${o.contact2}")
+                if(o.productName.isNotBlank()) Text("Produto: ${o.productName}",fontWeight=FontWeight.Medium)
+                if(o.details.isNotBlank() && normalizeForMatch(o.details)!=normalizeForMatch(o.productName)) Text("Detalhes: ${o.details}")
+                if(o.neighborhood.isNotBlank()) Text("Região: ${NeighborhoodCatalog.zoneLabel(o.neighborhood,o.address)}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
+                if(o.reference.isNotBlank()) Text("Referência: ${o.reference}")
+                if(o.amount.isNotBlank()) Text("Total do pedido: ${o.amount}",fontWeight=FontWeight.Bold)
+                if(o.paymentMethod.isNotBlank()) Text("Pagamento: ${if(o.paymentMethod=="Cartão de crédito") "${o.paymentMethod} — ${o.paymentInstallments}x" else o.paymentMethod}",style=MaterialTheme.typography.bodySmall)
+                if(o.delivered && (o.deliveryPeople.isNotEmpty()||o.sellerName.isNotBlank())) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        o.deliveryPeople.take(4).forEach { person ->
+                            if(person.photo.isNotBlank()) AsyncImage(person.photo,null,Modifier.size(36.dp).clip(CircleShape))
+                            else Icon(Icons.Default.AccountCircle,null,Modifier.size(36.dp))
+                        }
+                        if(o.sellerName.isNotBlank()) {
+                            if(o.sellerPhoto.isNotBlank()) AsyncImage(o.sellerPhoto,null,Modifier.size(36.dp).clip(CircleShape))
+                            else Icon(Icons.Default.Badge,null,Modifier.size(36.dp))
+                        }
+                        Text("${o.deliveryPeople.joinToString(", "){it.name}}${if(o.sellerName.isNotBlank()) " • ${o.sellerName}" else ""}",style=MaterialTheme.typography.labelSmall)
+                    }
+                }
+            } else {
+                Text("Toque para ver os detalhes",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick=onEdit){Icon(Icons.Default.Edit,"Editar")}
                 if(o.phone.isNotBlank()) IconButton(onClick=onWhats){Icon(Icons.Default.Chat,"WhatsApp")}
                 if(o.address.isNotBlank() || o.neighborhood.isNotBlank() || o.city.isNotBlank()) IconButton(onClick=onMap){Icon(Icons.Default.Map,"Mapa")}
@@ -866,12 +892,53 @@ private fun normalizeForMatch(value:String)=java.text.Normalizer.normalize(value
     var price by remember(old.id){mutableStateOf(if(old.price==0.0)"" else old.price.toString())}
     var photo by remember(old.id){mutableStateOf(old.photo)}
     val context=LocalContext.current
-    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri!=null){ try{context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};photo=uri.toString()} }
+    val scope=rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri!=null){
+        scope.launch {
+            val saved=withContext(Dispatchers.IO) { persistBedImage(context,uri,old.id) }
+            if(saved!=null) photo=saved else android.widget.Toast.makeText(context,"Não foi possível salvar essa foto. Tente escolher outra imagem.",android.widget.Toast.LENGTH_LONG).show()
+        }
+    } }
     AlertDialog(onDismissRequest=onDismiss,title={Text("Cadastro de cama")},text={Column(Modifier.heightIn(max=500.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        if(photo.isNotBlank()) Text("Foto selecionada. Ela será mantida ao salvar.",style=MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick={picker.launch(arrayOf("image/*"))}) { Icon(Icons.Default.AddPhotoAlternate,null); Text("Adicionar foto da cama") }
+        if(photo.isNotBlank()) Text("Foto selecionada. Ela será armazenada no aplicativo.",style=MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick={picker.launch(arrayOf("image/*"))},enabled=!saving) { Icon(Icons.Default.AddPhotoAlternate,null); Text("Adicionar foto da cama") }
         Field("Nome / modelo",name){name=it}; Field("Preço padrão (R$)",price){price=it}; Field("Comissão padrão (R$)",commission){commission=it}
-    }},confirmButton={Button(onClick={onSave(old.copy(name=name,price=num(price),commission=num(commission),photo=photo))},enabled=name.isNotBlank()){Text("Salvar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})
+    }},confirmButton={Button(onClick={
+        saving=true
+        scope.launch {
+            val finalPhoto=withContext(Dispatchers.IO) {
+                if(photo.startsWith("content://")) persistBedImage(context,Uri.parse(photo),old.id) else photo
+            }
+            if(finalPhoto==null) {
+                saving=false
+                android.widget.Toast.makeText(context,"Não foi possível acessar a foto. Escolha novamente ou remova a foto antes de salvar.",android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                onSave(old.copy(name=name.trim(),price=num(price),commission=num(commission),photo=finalPhoto))
+                saving=false
+            }
+        }
+    },enabled=name.isNotBlank()&&!saving){Text(if(saving)"Salvando…" else "Salvar")}},dismissButton={TextButton(onClick=onDismiss,enabled=!saving){Text("Cancelar")}})
+}
+
+private fun persistBedImage(context: android.content.Context, source: Uri, bedId: Long): String? {
+    return try {
+        val resolver=context.contentResolver
+        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+        if(bounds.outWidth<=0 || bounds.outHeight<=0) return null
+        var sample=1
+        while(bounds.outWidth/sample>1400 || bounds.outHeight/sample>1400) sample*=2
+        val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
+        val bitmap=resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it,null,options) } ?: return null
+        val target=File(context.filesDir,"bed_${bedId}.jpg")
+        FileOutputStream(target).use { output ->
+            if(!bitmap.compress(Bitmap.CompressFormat.JPEG,82,output)) return null
+            output.flush()
+        }
+        bitmap.recycle()
+        Uri.fromFile(target).toString()
+    } catch (_: Exception) { null }
 }
 
 @Composable private fun SaleDialog(beds:List<BedProduct>,people:List<Person>,onDismiss:()->Unit,onSave:(Sale)->Unit) {
