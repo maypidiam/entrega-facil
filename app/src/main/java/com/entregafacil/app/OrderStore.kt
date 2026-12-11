@@ -17,8 +17,8 @@ object OrderStore {
             val people = o.optJSONArray("deliveryPeople") ?: JSONArray()
             val beds = o.optJSONArray("bedItems") ?: JSONArray()
             Order(
-                id=o.optLong("id", System.currentTimeMillis()), customer=o.optString("customer"), phone=o.optString("phone"),
-                address=o.optString("address"), neighborhood=o.optString("neighborhood"), details=o.optString("details"),
+                id=o.optLong("id", System.currentTimeMillis()), customer=o.optString("customer"), phone=o.optString("phone"), contact2=o.optString("contact2"),
+                address=o.optString("address"), neighborhood=o.optString("neighborhood"), city=o.optString("city"), reference=o.optString("reference"), freight=o.optDouble("freight",0.0), details=o.optString("details"),
                 amount=o.optString("amount"), date=o.optString("date"), time=o.optString("time"), delivered=o.optBoolean("delivered"),
                 sellerId=o.optLong("sellerId"), sellerName=o.optString("sellerName"), sellerPhoto=o.optString("sellerPhoto"),
                 sellerCommission=o.optDouble("sellerCommission"), deliveryPeople=List(people.length()) { i ->
@@ -38,8 +38,8 @@ object OrderStore {
         list.forEach { x ->
             val ps=JSONArray(); x.deliveryPeople.forEach { p -> ps.put(JSONObject().put("id",p.id).put("name",p.name).put("photo",p.photo).put("fee",p.fee)) }
             val bs=JSONArray(); x.bedItems.forEach { b -> bs.put(JSONObject().put("productId",b.productId).put("name",b.name).put("quantity",b.quantity).put("unitCommission",b.unitCommission).put("unitPrice",b.unitPrice)) }
-            a.put(JSONObject().put("id",x.id).put("customer",x.customer).put("phone",x.phone).put("address",x.address)
-                .put("neighborhood",x.neighborhood).put("details",x.details).put("amount",x.amount).put("date",x.date).put("time",x.time)
+            a.put(JSONObject().put("id",x.id).put("customer",x.customer).put("phone",x.phone).put("contact2",x.contact2).put("address",x.address)
+                .put("neighborhood",x.neighborhood).put("city",x.city).put("reference",x.reference).put("freight",x.freight).put("details",x.details).put("amount",x.amount).put("date",x.date).put("time",x.time)
                 .put("delivered",x.delivered).put("sellerId",x.sellerId).put("sellerName",x.sellerName).put("sellerPhoto",x.sellerPhoto)
                 .put("sellerCommission",x.sellerCommission).put("deliveryPeople",ps).put("deliveredAt",x.deliveredAt)
                 .put("productId",x.productId).put("productName",x.productName).put("salePrice",x.salePrice).put("bedItems",bs)

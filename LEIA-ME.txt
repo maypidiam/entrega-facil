@@ -1,4 +1,4 @@
-ENTREGA FÁCIL - VERSÃO 2.1
+ENTREGA FÁCIL - VERSÃO 3.2 / V17
 
 Projeto Android em Kotlin + Jetpack Compose. Os dados ficam salvos localmente no aparelho.
 Esta versão mantém a leitura experimental de notificações do WhatsApp e a importação manual de texto compartilhado.
@@ -7,7 +7,7 @@ RECURSOS INCLUÍDOS:
 - Cadastro, edição e exclusão de pedidos; data, horário, endereço, bairro e observações.
 - Abas de pedidos pendentes e entregues; reabrir pedido; compartilhar um ou vários pedidos da aba.
 - Atalho para WhatsApp do cliente e escolha entre Waze e Google Maps para navegar até o endereço.
-- Ação de rota com escolha entre Waze (navega até o último destino) e Google Maps (rota com paradas, até 10 endereços).
+- Ação de rota com escolha entre Waze (navega até a primeira entrega) e Google Maps (rota com paradas, até 10 endereços).
 - Cadastro de pessoas com foto, telefone e função de entregador, vendedor ou ambas.
 - Valores individuais por entregador e seleção opcional de vários entregadores ao concluir.
 - Seleção opcional de vendedor ao concluir; nenhum responsável é obrigatório.
@@ -21,7 +21,7 @@ RECURSOS INCLUÍDOS:
 LIMITAÇÕES IMPORTANTES:
 - O aplicativo funciona offline para cadastro e consulta. WhatsApp, Messenger, compartilhamento e mapas precisam dos aplicativos/serviços correspondentes.
 - O compartilhamento envia uma cópia em texto; não sincroniza os dados entre aparelhos.
-- O Waze recebe o endereço do pedido ou o último destino da rota; ele não recebe a sequência completa de várias paradas nesta versão. Para rota com várias paradas, escolha Google Maps. A otimização automática da ordem dos pontos depende do Google Maps.
+- O Waze recebe um destino por navegação; nesta versão, ao abrir uma rota, ele começa pela primeira entrega e não recebe a sequência completa de várias paradas. Para rota com várias paradas, escolha Google Maps. A otimização automática da ordem dos pontos depende do Google Maps.
 - A leitura de notificações do WhatsApp é experimental e depende do conteúdo que o Android expõe nas notificações; não lê o histórico do grupo.
 - Fotos escolhidas ficam como referência local do aparelho; não são transferidas junto com o texto compartilhado.
 
@@ -41,6 +41,6 @@ VERSÃO 2.3 - CORREÇÕES
 - Valores de vendas vinculadas a pedidos são contabilizados uma única vez; pedidos entregues sem produto vinculado usam o valor informado no pedido.
 
 
-VERSÃO 3.1 / V16: consulte LEIA-ME-ATUALIZACAO-V16.txt para as novas funções, limitações e passos de teste.
+VERSÃO 3.2 / V17: consulte LEIA-ME-ATUALIZACAO-V17.txt para as novas funções, limitações e passos de teste.
 
-A versão 3.1 mantém o mesmo applicationId para permitir atualização sobre a instalação anterior. O workflow de GitHub Actions gera app-release.apk assinado e requer os Secrets de assinatura configurados no repositório.
+A versão 3.2 mantém o mesmo applicationId para permitir atualização sobre a instalação anterior. O workflow de GitHub Actions gera app-release.apk assinado e requer os Secrets de assinatura configurados no repositório.

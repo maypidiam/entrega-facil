@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -123,6 +125,8 @@ class MainActivity : ComponentActivity() {
         var shareQueue by remember { mutableStateOf<List<Order>>(emptyList()) }
         var importPreview by remember { mutableStateOf<List<Order>>(emptyList()) }
         var showRegions by remember { mutableStateOf(false) }
+        var selectedOrderDetail by remember { mutableStateOf<Order?>(null) }
+        var ordersMenuExpanded by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             while(true) {
                 delay(60_000)
@@ -160,7 +164,7 @@ class MainActivity : ComponentActivity() {
         )
         MaterialTheme(colorScheme=colors, typography=scaledTypography) {
             Scaffold(
-                topBar = { TopAppBar(title={ Column { Text("Entrega Fácil", fontWeight=FontWeight.Bold); Text("Gestão de entregas e vendas", style=MaterialTheme.typography.labelSmall) } }, actions={
+                topBar = { TopAppBar(title={ Text("Entrega Fácil", fontWeight=FontWeight.Bold) }, actions={
                     IconButton(onClick={ dark=!dark; OrderStore.setDarkMode(ctx,dark) }) { Icon(if(dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Tema") }
                     IconButton(onClick={showSettings=true}) { Icon(Icons.Default.Settings, "Configurações") }
                     IconButton(onClick={ startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Icon(Icons.Default.Notifications, "Captura WhatsApp") }
@@ -192,7 +196,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().padding(horizontal=14.dp).then(if(page==Page.FINANCE) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                     when(page) {
                         Page.ORDERS -> {
-                            Spacer(Modifier.height(8.dp)); Row(verticalAlignment=Alignment.CenterVertically) { Text("Pedidos",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                            Spacer(Modifier.height(4.dp)); Row(verticalAlignment=Alignment.CenterVertically) { Text("Pedidos",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
                             IconButton(onClick={calendarMode=!calendarMode}) { Icon(Icons.Default.CalendarMonth,"Filtrar por data") }
                             IconButton(onClick={
                                 coroutineScope.launch {
@@ -204,7 +208,13 @@ class MainActivity : ComponentActivity() {
                                     refreshing=false
                                 }
                             }) { Icon(Icons.Default.Refresh,"Atualizar pedidos") }
-                            TextButton(onClick={openRoute(orders.filter{!it.delivered && orderDay(it)==filterDate})}) { Icon(Icons.Default.Route,null); Text("Rotas") }; TextButton(onClick={showRegions=true}) { Icon(Icons.Default.Explore,null); Text("Regiões") }; TextButton(onClick={shareQueue=orders.filter{it.delivered==deliveredTab && orderDay(it)==filterDate}.sortedBy{it.sortOrder};}) { Icon(Icons.Default.Share,null); Text("Compartilhar") } }
+                            Box { IconButton(onClick={ordersMenuExpanded=true}) { Icon(Icons.Default.MoreVert,"Mais opções") }
+                                DropdownMenu(expanded=ordersMenuExpanded,onDismissRequest={ordersMenuExpanded=false}) {
+                                    DropdownMenuItem(text={Text("Ver rotas")},leadingIcon={Icon(Icons.Default.Route,null)},onClick={ordersMenuExpanded=false;openRoute(orders.filter{!it.delivered && orderDay(it)==filterDate})})
+                                    DropdownMenuItem(text={Text("Regiões")},leadingIcon={Icon(Icons.Default.Explore,null)},onClick={ordersMenuExpanded=false;showRegions=true})
+                                    DropdownMenuItem(text={Text("Compartilhar pedidos")},leadingIcon={Icon(Icons.Default.Share,null)},onClick={ordersMenuExpanded=false;shareQueue=orders.filter{it.delivered==deliveredTab && orderDay(it)==filterDate}.sortedBy{it.sortOrder}})
+                                }
+                            } }
                             TabRow(selectedTabIndex=if(deliveredTab)1 else 0) { Tab(!deliveredTab,{deliveredTab=false},text={Text("Pendentes (${orders.count{!it.delivered && orderDay(it)==filterDate}})")}); Tab(deliveredTab,{deliveredTab=true},text={Text("Entregues (${orders.count{it.delivered && orderDay(it)==filterDate}})")}) }
                             if(calendarMode) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -243,10 +253,13 @@ class MainActivity : ComponentActivity() {
                                         if(parsed.isNotEmpty()) {
                                             val prepared=parsed.map { parsedOrder ->
                                                 val haystack=normalizeForMatch(parsedOrder.details+" "+parsedOrder.productName)
-                                                val bed=beds.firstOrNull { it.name.isNotBlank() && haystack.contains(normalizeForMatch(it.name)) }
+                                                val bed=beds.firstOrNull { b ->
+                                                    val name=normalizeForMatch(b.name)
+                                                    name.isNotBlank() && (haystack.contains(name) || name.split(" ").filter{it.length>3}.count{haystack.contains(it)}>=2)
+                                                }
                                                 val base=if(parsedOrder.date.isBlank()) parsedOrder.copy(date=filterDate) else parsedOrder
-                                                if(bed!=null) base.copy(productId=bed.id,productName=bed.name,salePrice=if(base.amount.isNotBlank()) num(base.amount) else bed.price,
-                                                    bedItems=listOf(BedLine(bed.id,bed.name,1,bed.commission,bed.price)),amount=base.amount.ifBlank{money(bed.price)})
+                                                if(bed!=null) base.copy(productId=bed.id,productName=bed.name,salePrice=if(base.salePrice>0)base.salePrice else bed.price,
+                                                    bedItems=listOf(BedLine(bed.id,bed.name,1,bed.commission,if(base.salePrice>0)base.salePrice else bed.price)),amount=base.amount.ifBlank{money((if(base.salePrice>0)base.salePrice else bed.price)+base.freight)})
                                                 else base
                                             }
                                             val seenImports=mutableSetOf<String>()
@@ -271,7 +284,7 @@ class MainActivity : ComponentActivity() {
                             }
                             val shown=orders.filter{it.delivered==deliveredTab}.filter{orderDay(it)==filterDate}.sortedWith(compareBy<Order>{it.sortOrder}.thenBy{it.time})
                             if(shown.isEmpty()) EmptyState(if(deliveredTab)"Nenhuma entrega concluída" else "Nenhum pedido pendente")
-                            else Text("Segure e arraste um cartão para mudar a ordem. Toque para ampliar.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            else Text("Segure e arraste para reorganizar. Toque para abrir o pedido em tela ampliada.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=90.dp)) { itemsIndexed(shown,key={_,it->it.id}) { index, o ->
                                 var dragDistance by remember(o.id) { mutableFloatStateOf(0f) }
                                 val currentShown by rememberUpdatedState(shown)
@@ -295,11 +308,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 OrderCard(o,reorderModifier,
-                                onEdit={editingOrder=o;showOrder=true}, onFinish={finalizing=o}, onReopen={saveOrders(orders.map{if(it.id==o.id)it.copy(delivered=false,deliveredAt=0L) else it})},
+                                onOpen={selectedOrderDetail=o}, onEdit={editingOrder=o;showOrder=true}, onFinish={finalizing=o}, onReopen={saveOrders(orders.map{if(it.id==o.id)it.copy(delivered=false,deliveredAt=0L) else it})},
                                 onDelete={saveOrders(orders.filterNot{it.id==o.id})}, onShare={shareText(listOf(o),"Pedido")}, onWhats={openWhatsApp(o.phone)}, onMap={openMap(o)})
                             } }
                         }
-                        Page.SALES -> { Spacer(Modifier.height(12.dp)); Text("Nossas vendas",style=MaterialTheme.typography.titleLarge); val linkedSales=orders.filter{it.delivered && it.productId!=0L}; SummaryCard("Total vendido",money(sales.sumOf{it.price}+linkedSales.sumOf{it.salePrice}),"Comissões: ${money(sales.sumOf{it.commission}+linkedSales.sumOf{it.sellerCommission})}")
+                        Page.SALES -> { Spacer(Modifier.height(12.dp)); Text("Nossas vendas",style=MaterialTheme.typography.titleLarge); val linkedSales=orders.filter{it.delivered && (it.productId!=0L || it.sellerName.isNotBlank() || it.sellerCommission>0 || it.salePrice>0)}; SummaryCard("Total vendido",money(sales.sumOf{it.price}+linkedSales.sumOf{it.salePrice}),"Comissões: ${money(sales.sumOf{it.commission}+linkedSales.sumOf{it.sellerCommission})}")
                             LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=90.dp)) { items(sales.sortedByDescending{it.date},key={"sale-${it.id}"}) { s -> Card { Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) { if(s.sellerPhoto.isNotBlank()) AsyncImage(s.sellerPhoto,null,Modifier.size(42.dp).clip(CircleShape)) else Icon(Icons.Default.ShoppingBag,null,Modifier.size(42.dp)); Column(Modifier.weight(1f).padding(start=10.dp)) { Text(s.customer.ifBlank{"Venda sem cliente"},fontWeight=FontWeight.Bold); Text("${s.productName} • ${s.date}",style=MaterialTheme.typography.bodySmall); Text("Vendedor: ${s.sellerName.ifBlank{"Não informado"}}",style=MaterialTheme.typography.bodySmall) }; Column(horizontalAlignment=Alignment.End) { Text(money(s.price),fontWeight=FontWeight.Bold); Text("Comissão ${money(s.commission)}",style=MaterialTheme.typography.labelSmall) }; IconButton(onClick={saveSales(sales.filterNot{it.id==s.id})}){Icon(Icons.Default.Delete,"Excluir")} } } }; items(linkedSales,key={"order-sale-${it.id}"}) { o -> Card { Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) { Icon(Icons.Default.LocalShipping,null,Modifier.size(42.dp)); Column(Modifier.weight(1f).padding(start=10.dp)) { Text(o.customer.ifBlank{"Venda vinculada a pedido"},fontWeight=FontWeight.Bold); Text("${o.productName} • ${o.date}",style=MaterialTheme.typography.bodySmall); Text("Vendedor: ${o.sellerName.ifBlank{"Não informado"}}",style=MaterialTheme.typography.bodySmall) }; Column(horizontalAlignment=Alignment.End) { Text(money(o.salePrice),fontWeight=FontWeight.Bold); Text("Comissão ${money(o.sellerCommission)}",style=MaterialTheme.typography.labelSmall) } } } } }
                         }
                         Page.PEOPLE -> { Spacer(Modifier.height(12.dp)); Text("Equipe",style=MaterialTheme.typography.titleLarge); LazyColumn(contentPadding=PaddingValues(bottom=90.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { items(people) { p -> Card { Row(Modifier.fillMaxWidth().clickable{editingPerson=p}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) { if(p.photo.isNotBlank()) AsyncImage(p.photo,null,Modifier.size(52.dp).clip(CircleShape)) else Icon(Icons.Default.AccountCircle,null,Modifier.size(52.dp)); Column(Modifier.weight(1f).padding(start=10.dp)) { Text(p.name,fontWeight=FontWeight.Bold); Text(listOfNotNull(if(p.isDriver)"Entregador ${money(p.deliveryFee)}/entrega" else null,if(p.isSeller)"Vendedor" else null).joinToString(" • "),style=MaterialTheme.typography.bodySmall); Text(p.phone,style=MaterialTheme.typography.labelSmall) }; IconButton(onClick={editingPerson=p}){Icon(Icons.Default.Edit,"Editar")}; IconButton(onClick={savePeople(people.filterNot{it.id==p.id})}){Icon(Icons.Default.Delete,"Excluir")} } } } } }
@@ -358,24 +371,34 @@ class MainActivity : ComponentActivity() {
                             val allPeriodDelivered=orders.filter{it.delivered && inFinancePeriod(orderDay(it))}
                             val periodSales=allPeriodSales.filter{financePeople.isEmpty() || it.sellerId in financePeople}
                             val periodDelivered=allPeriodDelivered.filter{o->financePeople.isEmpty() || o.deliveryPeople.any{it.id in financePeople} || o.sellerId in financePeople}
-                            val linkedSales=periodDelivered.filter{it.productId!=0L}
-                            val deliveredOtherOrders=periodDelivered.filter{it.productId==0L}
+                            val linkedSales=periodDelivered.filter{it.productId!=0L || it.sellerName.isNotBlank() || it.sellerCommission>0 || it.salePrice>0}
+                            val deliveredOtherOrders=periodDelivered.filter{it.productId==0L && it.sellerName.isBlank() && it.sellerCommission<=0 && it.salePrice<=0}
                             val bedRevenue=periodSales.sumOf{it.price}+linkedSales.sumOf{it.salePrice}
+                            val freightRevenue=periodDelivered.sumOf{it.freight}
                             val otherOrderRevenue=deliveredOtherOrders.sumOf{num(it.amount)}
-                            val grossRevenue=bedRevenue+otherOrderRevenue
+                            val grossRevenue=bedRevenue+freightRevenue+otherOrderRevenue
                             val sellerCommissions=periodSales.sumOf{it.commission}+linkedSales.filter{financePeople.isEmpty() || it.sellerId in financePeople}.sumOf{it.sellerCommission}
                             val driverPayout=periodDelivered.sumOf{o->o.deliveryPeople.filter{financePeople.isEmpty() || it.id in financePeople}.sumOf{it.fee}}
                             val teamPayout=sellerCommissions+driverPayout
-                            SummaryCard("Valores de entregas",money(driverPayout),"A pagar aos entregadores")
-                            SummaryCard("Valores de vendas",money(bedRevenue),"Valor das camas vendidas • comissões: ${money(sellerCommissions)}")
-                            SummaryCard("Total a pagar",money(teamPayout),"Entregas + comissões dos vendedores")
+                            SummaryCard("Faturamento dos pedidos",money(grossRevenue),"Vendas de produtos + fretes cobrados")
+                            SummaryCard("Vendas de camas/produtos",money(bedRevenue),"Valor bruto dos produtos vendidos")
+                            SummaryCard("Frete cobrado",money(freightRevenue),"Valor de frete registrado nos pedidos entregues")
+                            SummaryCard("A pagar aos entregadores",money(driverPayout),"Soma dos valores configurados por entrega")
+                            SummaryCard("Comissões dos vendedores",money(sellerCommissions),"Comissões registradas nas vendas")
+                            SummaryCard("Total a pagar à equipe",money(teamPayout),"Entregadores + comissões dos vendedores")
                             Text("Resumo por pessoa",style=MaterialTheme.typography.titleMedium)
                             Column { people.filter{financePeople.isEmpty() || it.id in financePeople}.forEach { person ->
                                 val driverPay=periodDelivered.sumOf{o->o.deliveryPeople.filter{it.id==person.id}.sumOf{it.fee}}
                                 val sellerPay=periodSales.filter{it.sellerId==person.id}.sumOf{it.commission}+linkedSales.filter{it.sellerId==person.id}.sumOf{it.sellerCommission}
                                 val sellerSales=periodSales.filter{it.sellerId==person.id}.sumOf{it.price}+linkedSales.filter{it.sellerId==person.id}.sumOf{it.salePrice}
                                 ListItem(headlineContent={Text(person.name)},supportingContent={Text("Entregas: ${money(driverPay)} • Vendas: ${money(sellerSales)} • Comissão: ${money(sellerPay)}")},trailingContent={Text(money(driverPay+sellerPay),fontWeight=FontWeight.Bold)})
-                            } }
+                            }
+                                linkedSales.filter{it.sellerId==0L && it.sellerName.isNotBlank()}.groupBy{it.sellerName}.forEach { (sellerName, sellerOrders) ->
+                                    val manualSales=sellerOrders.sumOf{it.salePrice}
+                                    val manualCommission=sellerOrders.sumOf{it.sellerCommission}
+                                    ListItem(headlineContent={Text(sellerName)},supportingContent={Text("Vendas: ${money(manualSales)} • Comissão: ${money(manualCommission)} • vendedor informado manualmente")},trailingContent={Text(money(manualCommission),fontWeight=FontWeight.Bold)})
+                                }
+                            }
                         }
 
                     }
@@ -384,6 +407,12 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        selectedOrderDetail?.let { detail -> OrderDetailDialog(detail,
+            onDismiss={selectedOrderDetail=null},
+            onEdit={selectedOrderDetail=null;editingOrder=detail;showOrder=true},
+            onFinish={selectedOrderDetail=null;finalizing=detail},
+            onMap={openMap(detail)}, onWhats={openWhatsApp(detail.phone)}, onShare={shareText(listOf(detail),"Pedido")},
+            onReopen={saveOrders(orders.map{if(it.id==detail.id)it.copy(delivered=false,deliveredAt=0L) else it});selectedOrderDetail=null}) }
         if(showOrder) OrderDialog(editingOrder, beds, filterDate, onDismiss={showOrder=false}, onSave={o -> saveOrders(if(editingOrder==null) orders+o else orders.map{if(it.id==o.id)o else it}); showOrder=false})
         if(importPreview.isNotEmpty()) ImportReviewDialog(importPreview,onDismiss={importPreview=emptyList()},onConfirm={reviewed ->
             val baseId=System.currentTimeMillis()*1000L
@@ -434,7 +463,7 @@ class MainActivity : ComponentActivity() {
 
     private fun shareText(list: List<Order>, title: String) {
         if(list.isEmpty()) return
-        val body=list.joinToString("\n\n") { o -> "CLIENTE: ${o.customer}\nTELEFONE: ${o.phone}\nENDEREÇO: ${o.address}\nBAIRRO: ${o.neighborhood}\nPEDIDO: ${o.details}\nPAGAMENTO: ${if(o.paymentMethod=="Cartão de crédito") "${o.paymentMethod} — ${o.paymentInstallments}x" else o.paymentMethod}\nDATA: ${o.date} ${o.time}\nVALOR: ${o.amount}\nSTATUS: ${if(o.delivered)"ENTREGUE" else "PENDENTE"}" }
+        val body=list.joinToString("\n\n") { o -> "CLIENTE: ${o.customer}\nCONTATO 1: ${o.phone}\nCONTATO 2: ${o.contact2}\nENDEREÇO: ${o.address}\nBAIRRO: ${o.neighborhood}\nCIDADE: ${o.city}\nREFERÊNCIA: ${o.reference}\nPEDIDO: ${o.details}\nVALOR DA CAMA: ${money(o.salePrice)}\nPAGAMENTO: ${if(o.paymentMethod=="Cartão de crédito") "${o.paymentMethod} — ${o.paymentInstallments}x" else o.paymentMethod}\nDATA: ${o.date} ${o.time}\nFRETE: ${money(o.freight)}\nVALOR TOTAL: ${o.amount}\nSTATUS: ${if(o.delivered)"ENTREGUE" else "PENDENTE"}" }
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_SUBJECT,"$title - Entrega Fácil");putExtra(Intent.EXTRA_TEXT,body)},"Compartilhar por"))
     }
     private fun openWhatsApp(phone: String) {
@@ -464,7 +493,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun openMap(o: Order) {
-        val address=listOf(o.address,o.neighborhood,NeighborhoodCatalog.city(o.neighborhood,o.address),"Ceará").filter{it.isNotBlank()}.distinct().joinToString(", ")
+        val address=listOf(o.address,o.neighborhood,o.city.ifBlank{NeighborhoodCatalog.city(o.neighborhood,o.address)},o.reference,"Ceará","Brasil").filter{it.isNotBlank()}.distinct().joinToString(", ")
         if(address.isBlank()) return
         val encoded=Uri.encode(address)
         val wazeUrl="https://waze.com/ul?q=$encoded&navigate=yes"
@@ -479,16 +508,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openRoute(list: List<Order>) {
-        val destinations=list.map{listOf(it.address,it.neighborhood,NeighborhoodCatalog.city(it.neighborhood,it.address),"Ceará").filter{v->v.isNotBlank()}.distinct().joinToString(", ")}.filter{it.isNotBlank()}.take(10)
-        if(destinations.isEmpty()) return
+        val destinations=list.distinctBy{it.id}.map { order ->
+            listOf(order.address,order.neighborhood,order.city.ifBlank{NeighborhoodCatalog.city(order.neighborhood,order.address)},order.reference,"Ceará","Brasil")
+                .filter{it.isNotBlank()}.distinct().joinToString(", ")
+        }.filter{it.isNotBlank()}.take(10)
+        if(destinations.isEmpty()) {
+            android.widget.Toast.makeText(this,"Nenhum pedido selecionado tem endereço suficiente para montar a rota.",android.widget.Toast.LENGTH_LONG).show(); return
+        }
+        val origin=Uri.encode(destinations.first())
         val destination=Uri.encode(destinations.last())
-        val waypoints=destinations.dropLast(1).joinToString("|"){Uri.encode(it)}
-        val mapsUrl="https://www.google.com/maps/dir/?api=1&destination=$destination"+(if(waypoints.isNotBlank())"&waypoints=$waypoints" else "")+"&travelmode=driving"
-        val wazeUrl="https://waze.com/ul?q=$destination&navigate=yes"
+        val waypoints=destinations.drop(1).dropLast(1).joinToString("|") { Uri.encode(it) }
+        val mapsUrl=if(destinations.size==1) "https://www.google.com/maps/dir/?api=1&destination=$destination&travelmode=driving" else
+            "https://www.google.com/maps/dir/?api=1&origin=$origin&destination=$destination"+
+                (if(waypoints.isNotBlank()) "&waypoints=$waypoints" else "")+"&travelmode=driving&dir_action=navigate"
+        val firstWaze=Uri.encode(destinations.first())
         android.app.AlertDialog.Builder(this)
-            .setTitle("Abrir rota de entregas")
-            .setItems(arrayOf("Waze — navegar até o último destino", "Google Maps — rota com paradas")) { _, which ->
-                if(which==0) launchNavigation(wazeUrl, "com.waze") else launchNavigation(mapsUrl, "com.google.android.apps.maps")
+            .setTitle("Rota com ${destinations.size} entrega(s)")
+            .setMessage("O Google Maps receberá a primeira entrega como origem e as demais como paradas. O Waze aceita apenas um destino por navegação; ele será aberto para a primeira entrega.")
+            .setItems(arrayOf("Google Maps — todas as paradas", "Waze — primeira entrega")) { _, which ->
+                if(which==0) launchNavigation(mapsUrl, "com.google.android.apps.maps") else launchNavigation("https://waze.com/ul?q=$firstWaze&navigate=yes", "com.waze")
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -527,15 +565,20 @@ private fun inWeek(dateText:String, anchorText:String):Boolean {
                                     Text("Pedido ${index+1}",Modifier.weight(1f),fontWeight=FontWeight.Bold)
                                     IconButton(onClick={reviewed.removeAt(index)}) { Icon(Icons.Default.Delete,"Remover pedido") }
                                 }
-                                ImportReviewField("Cliente",order.customer){reviewed[index]=order.copy(customer=it)}
-                                ImportReviewField("Telefone",order.phone){reviewed[index]=order.copy(phone=it)}
-                                ImportReviewField("Endereço",order.address){reviewed[index]=order.copy(address=it)}
-                                ImportReviewField("Bairro",order.neighborhood){reviewed[index]=order.copy(neighborhood=it)}
-                                ImportReviewField("Produto / pedido",order.details){reviewed[index]=order.copy(details=it)}
-                                ImportReviewField("Valor total",order.amount){reviewed[index]=order.copy(amount=it,salePrice=num(it))}
-                                ImportReviewField("Forma de pagamento",order.paymentMethod){reviewed[index]=order.copy(paymentMethod=it)}
+                                ImportReviewField("Cliente",order.customer){reviewed[index]=reviewed[index].copy(customer=it)}
+                                ImportReviewField("Contato 1",order.phone){reviewed[index]=reviewed[index].copy(phone=it)}
+                                ImportReviewField("Contato 2",order.contact2){reviewed[index]=reviewed[index].copy(contact2=it)}
+                                ImportReviewField("Endereço",order.address){reviewed[index]=reviewed[index].copy(address=it)}
+                                ImportReviewField("Bairro",order.neighborhood){reviewed[index]=reviewed[index].copy(neighborhood=it)}
+                                ImportReviewField("Cidade",order.city){reviewed[index]=reviewed[index].copy(city=it)}
+                                ImportReviewField("Referência",order.reference){reviewed[index]=reviewed[index].copy(reference=it)}
+                                ImportReviewField("Produto / pedido",order.details){reviewed[index]=reviewed[index].copy(details=it)}
+                                ImportReviewField("Valor da cama",if(order.salePrice>0)order.salePrice.toString() else ""){reviewed[index]=reviewed[index].copy(salePrice=num(it),amount=(num(it)+reviewed[index].freight).toString(),bedItems=reviewed[index].bedItems.mapIndexed{bi,b->if(bi==0)b.copy(unitPrice=num(it)) else b})}
+                                ImportReviewField("Frete",order.freight.toString()){reviewed[index]=reviewed[index].copy(freight=num(it),amount=(reviewed[index].salePrice+num(it)).toString())}
+                                ImportReviewField("Valor total",order.amount){reviewed[index]=reviewed[index].copy(amount=it)}
+                                ImportReviewField("Forma de pagamento",order.paymentMethod){reviewed[index]=reviewed[index].copy(paymentMethod=it)}
                                 if(order.paymentMethod.contains("crédito",true) || order.paymentMethod.contains("credito",true)) {
-                                    ImportReviewField("Parcelas (1 a 12)",order.paymentInstallments.toString()){reviewed[index]=order.copy(paymentInstallments=it.toIntOrNull()?.coerceIn(1,12)?:1)}
+                                    ImportReviewField("Parcelas (1 a 12)",order.paymentInstallments.toString()){reviewed[index]=reviewed[index].copy(paymentInstallments=it.toIntOrNull()?.coerceIn(1,12)?:1)}
                                 }
                                 val missing=listOf(order.customer,order.phone,order.neighborhood,order.details).count{it.isBlank()}
                                 if(missing>0) Text("Atenção: $missing informação(ões) principal(is) não identificada(s).",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
@@ -552,9 +595,9 @@ private fun inWeek(dateText:String, anchorText:String):Boolean {
 }
 
 private suspend fun resolveOrderRegion(context: android.content.Context, order: Order): String = withContext(Dispatchers.IO) {
-    val known=NeighborhoodCatalog.find(order.neighborhood,order.address)
+    val known=NeighborhoodCatalog.find(order.neighborhood,order.address+" "+order.city)
     if (known?.zone == NeighborhoodCatalog.Zone.METRO) return@withContext "${known.city} • Região Metropolitana"
-    val query=listOf(order.address,order.neighborhood,"Fortaleza","Ceará","Brasil").filter{it.isNotBlank()}.distinct().joinToString(", ")
+    val query=listOf(order.address,order.neighborhood,order.city,order.reference,"Ceará","Brasil").filter{it.isNotBlank()}.distinct().joinToString(", ")
     if (query.isBlank() || !Geocoder.isPresent()) return@withContext NeighborhoodCatalog.zoneLabel(order.neighborhood,order.address)
     try {
         @Suppress("DEPRECATION")
@@ -611,41 +654,22 @@ private suspend fun resolveOrderRegion(context: android.content.Context, order: 
 
 @Composable private fun EmptyState(msg:String) { Box(Modifier.fillMaxWidth().padding(32.dp),contentAlignment=Alignment.Center) { Text(msg,color=MaterialTheme.colorScheme.onSurfaceVariant) } }
 @Composable private fun SummaryCard(title:String,value:String,detail:String) { Card(Modifier.fillMaxWidth().padding(vertical=5.dp)) { Column(Modifier.padding(15.dp)) { Text(title,style=MaterialTheme.typography.labelLarge); Text(value,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary); Text(detail,style=MaterialTheme.typography.bodySmall) } } }
-@Composable private fun OrderCard(o:Order,modifier:Modifier=Modifier,onEdit:()->Unit,onFinish:()->Unit,onReopen:()->Unit,onDelete:()->Unit,onShare:()->Unit,onWhats:()->Unit,onMap:()->Unit) {
-    var expanded by remember(o.id) { mutableStateOf(false) }
-    Card(modifier.fillMaxWidth().animateContentSize().clickable { expanded=!expanded }) {
-        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+@Composable private fun OrderCard(o:Order,modifier:Modifier=Modifier,onOpen:()->Unit,onEdit:()->Unit,onFinish:()->Unit,onReopen:()->Unit,onDelete:()->Unit,onShare:()->Unit,onWhats:()->Unit,onMap:()->Unit) {
+    Card(modifier.fillMaxWidth().clickable(onClick=onOpen)) {
+        Column(Modifier.padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                     Text(o.customer.ifBlank{"Cliente não identificado"},style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold)
-                    Text(o.neighborhood.ifBlank{"Bairro não informado"},style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+                    Text(listOf(o.neighborhood,o.city).filter{it.isNotBlank()}.joinToString(" • ").ifBlank{"Local não informado"},style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
                     Text("${o.date} ${o.time}",style=MaterialTheme.typography.labelSmall)
                 }
-                AssistChip(onClick={expanded=!expanded},label={Text(if(o.delivered)"Entregue" else "Pendente")},leadingIcon={Icon(if(o.delivered)Icons.Default.CheckCircle else Icons.Default.Schedule,null)})
+                AssistChip(onClick=onOpen,label={Text(if(o.delivered)"Entregue" else "Pendente")},leadingIcon={Icon(if(o.delivered)Icons.Default.CheckCircle else Icons.Default.Schedule,null)})
             }
-            if(expanded) {
-                if(o.delivered) Text("Entregue em: ${if(o.deliveredAt>0) displayDate(orderDay(o)) else "Data antiga não registrada"}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
-                if(o.address.isNotBlank()) Text("Endereço: ${o.address}")
-                if(o.phone.isNotBlank()) Text("Telefone: ${o.phone}")
-                if(o.productName.isNotBlank()) Text("Produto: ${o.productName}",fontWeight=FontWeight.Medium)
-                if(o.details.isNotBlank() && normalizeForMatch(o.details)!=normalizeForMatch(o.productName)) Text("Detalhes: ${o.details}")
-                if(o.neighborhood.isNotBlank()) Text("Região: ${NeighborhoodCatalog.zoneLabel(o.neighborhood,o.address)}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
-                if(o.amount.isNotBlank()) Text("Total do pedido: ${o.amount}",fontWeight=FontWeight.Bold)
-                if(o.paymentMethod.isNotBlank()) Text("Pagamento: ${if(o.paymentMethod=="Cartão de crédito") "${o.paymentMethod} — ${o.paymentInstallments}x" else o.paymentMethod}",style=MaterialTheme.typography.bodySmall)
-                if(o.delivered && (o.deliveryPeople.isNotEmpty()||o.sellerName.isNotBlank())) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        o.deliveryPeople.take(3).forEach { p -> if(p.photo.isNotBlank()) AsyncImage(p.photo,null,Modifier.size(30.dp).clip(CircleShape)) else Icon(Icons.Default.AccountCircle,null,Modifier.size(30.dp)) }
-                        if(o.sellerName.isNotBlank()) { if(o.sellerPhoto.isNotBlank()) AsyncImage(o.sellerPhoto,null,Modifier.size(30.dp).clip(CircleShape)) else Icon(Icons.Default.Badge,null,Modifier.size(30.dp)) }
-                        Text(" ${o.deliveryPeople.size} entregador(es)${if(o.sellerName.isNotBlank())" • ${o.sellerName}" else ""}",style=MaterialTheme.typography.labelSmall)
-                    }
-                }
-            } else {
-                Text("Toque para ver os detalhes",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(horizontalArrangement=Arrangement.spacedBy(2.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("Toque para abrir o pedido em primeiro plano",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement=Arrangement.spacedBy(1.dp),verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick=onEdit){Icon(Icons.Default.Edit,"Editar")}
                 if(o.phone.isNotBlank()) IconButton(onClick=onWhats){Icon(Icons.Default.Chat,"WhatsApp")}
-                if(o.address.isNotBlank()) IconButton(onClick=onMap){Icon(Icons.Default.Map,"Mapa")}
+                if(o.address.isNotBlank() || o.neighborhood.isNotBlank() || o.city.isNotBlank()) IconButton(onClick=onMap){Icon(Icons.Default.Map,"Mapa")}
                 IconButton(onClick=onShare){Icon(Icons.Default.Share,"Compartilhar")}
                 Spacer(Modifier.weight(1f))
                 if(o.delivered) OutlinedButton(onClick=onReopen){Text("Reabrir")} else Button(onClick=onFinish){Text("Concluir")}
@@ -655,10 +679,59 @@ private suspend fun resolveOrderRegion(context: android.content.Context, order: 
     }
 }
 
+@Composable private fun OrderDetailDialog(order:Order,onDismiss:()->Unit,onEdit:()->Unit,onFinish:()->Unit,onMap:()->Unit,onWhats:()->Unit,onShare:()->Unit,onReopen:()->Unit) {
+    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        Surface(Modifier.fillMaxWidth().fillMaxHeight(.94f).padding(8.dp),shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surface,tonalElevation=6.dp) {
+            Column(Modifier.fillMaxSize().padding(18.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("Detalhes do pedido",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                    IconButton(onClick=onDismiss){Icon(Icons.Default.Close,"Fechar")}
+                }
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text(order.customer.ifBlank{"Cliente não identificado"},style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold)
+                    Text(if(order.delivered)"ENTREGUE" else "PENDENTE",color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+                    DetailLine("Produto / pedido",order.productName.ifBlank{order.details})
+                    DetailLine("Contato 1",order.phone); DetailLine("Contato 2",order.contact2)
+                    DetailLine("Endereço",order.address); DetailLine("Bairro",order.neighborhood); DetailLine("Cidade",order.city); DetailLine("Referência",order.reference)
+                    DetailLine("Pagamento",if(order.paymentMethod=="Cartão de crédito")"${order.paymentMethod} • ${order.paymentInstallments}x" else order.paymentMethod)
+                    if(order.salePrice>0) DetailLine("Valor da cama",money(order.salePrice))
+                    DetailLine("Frete",money(order.freight)); DetailLine("Total do pedido",if(order.amount.isBlank())money(order.salePrice+order.freight) else money(num(order.amount)))
+                    DetailLine("Data",displayDate(order.date)); DetailLine("Horário",order.time)
+                    if(order.sellerName.isNotBlank()) DetailLine("Vendedor",order.sellerName)
+                    if(order.sellerCommission>0) DetailLine("Comissão do vendedor",money(order.sellerCommission))
+                    if(order.deliveryPeople.isNotEmpty()) DetailLine("Entregadores",order.deliveryPeople.joinToString(", "){it.name})
+                }
+                Divider()
+                Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    IconButton(onClick=onEdit){Icon(Icons.Default.Edit,"Editar")}
+                    if(order.phone.isNotBlank()) IconButton(onClick=onWhats){Icon(Icons.Default.Chat,"WhatsApp")}
+                    IconButton(onClick=onMap){Icon(Icons.Default.Map,"Mapa")}
+                    IconButton(onClick=onShare){Icon(Icons.Default.Share,"Compartilhar")}
+                    Spacer(Modifier.weight(1f))
+                    if(order.delivered) OutlinedButton(onClick=onReopen){Text("Reabrir")} else Button(onClick=onFinish){Text("Concluir")}
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun DetailLine(label:String,value:String) {
+    if(value.isNotBlank()) Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+        Text(value,style=MaterialTheme.typography.bodyLarge)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun OrderDialog(old:Order?,beds:List<BedProduct>,defaultDate:String,onDismiss:()->Unit,onSave:(Order)->Unit) {
-    var customer by remember(old?.id){mutableStateOf(old?.customer?:"")}; var phone by remember(old?.id){mutableStateOf(old?.phone?:"")}; var address by remember(old?.id){mutableStateOf(old?.address?:"")}; var neighborhood by remember(old?.id){mutableStateOf(old?.neighborhood?:"")}; var details by remember(old?.id){mutableStateOf(old?.details?.takeIf{it.isNotBlank()} ?: old?.productName.orEmpty())}; var showOrderDatePicker by remember(old?.id){mutableStateOf(false)}; var amount by remember(old?.id){ mutableStateOf(
-        if(old?.bedItems?.any{it.unitPrice>0}==true) (num(old.amount)-old.bedItems.sumOf{it.quantity*it.unitPrice}).coerceAtLeast(0.0).toString()
+    var customer by remember(old?.id){mutableStateOf(old?.customer?:"")}; var phone by remember(old?.id){mutableStateOf(old?.phone?:"")}; var contact2 by remember(old?.id){mutableStateOf(old?.contact2?:"")}; var address by remember(old?.id){mutableStateOf(old?.address?:"")}; var neighborhood by remember(old?.id){mutableStateOf(old?.neighborhood?:"")}; var city by remember(old?.id){mutableStateOf(old?.city?:"")}; var reference by remember(old?.id){mutableStateOf(old?.reference?:"")}; var details by remember(old?.id){mutableStateOf(old?.details?.takeIf{it.isNotBlank()} ?: old?.productName.orEmpty())}; var showOrderDatePicker by remember(old?.id){mutableStateOf(false)}; var freight by remember(old?.id){ mutableStateOf(
+        if(old!=null && old.freight>0) old.freight.toString()
+        else if(old?.bedItems?.any{it.unitPrice>0}==true) (num(old.amount)-old.bedItems.sumOf{it.quantity*it.unitPrice}).coerceAtLeast(0.0).toString()
+        else if(old!=null && old.bedItems.isEmpty() && old.salePrice>0 && beds.none { b ->
+            val oldText=normalizeForMatch(old.productName+" "+old.details)
+            val bedName=normalizeForMatch(b.name)
+            bedName.isNotBlank() && (oldText.contains(bedName) || bedName.split(" ").filter{it.length>3}.count{oldText.contains(it)}>=2)
+        }) (num(old.amount)-old.salePrice).coerceAtLeast(0.0).toString()
         else if(old?.bedItems?.isEmpty()!=false) {
             val oldText=normalizeForMatch((old?.productName.orEmpty())+" "+(old?.details.orEmpty()))
             val inferredBed=beds.firstOrNull { it.name.isNotBlank() && oldText.contains(normalizeForMatch(it.name)) }
@@ -679,12 +752,17 @@ private suspend fun resolveOrderRegion(context: android.content.Context, order: 
         if(isEmpty() && old!=null && old.productId!=0L) put(old.productId,"1")
         else if(isEmpty() && detectedOldBed!=null) put(detectedOldBed.id,"1")
     } }
+    var manualBedAmount by remember(old?.id) { mutableStateOf(if(old!=null && old.bedItems.isEmpty() && detectedOldBed==null && old.salePrice>0) old.salePrice.toString() else "") }
     val selectedBeds=beds.filter{(quantities[it.id]?.toIntOrNull() ?: 0)>0}.map{b->BedLine(b.id,b.name,(quantities[b.id]?.toIntOrNull() ?: 1).coerceAtLeast(1),commissionOverrides[b.id]?.let{num(it)} ?: b.commission,priceOverrides[b.id]?.let{num(it)} ?: b.price)}
     val estimatedCommission=selectedBeds.sumOf{it.quantity*it.unitCommission}
     val bedTotal=selectedBeds.sumOf{it.quantity*it.unitPrice}
-    val liveTotal=bedTotal + num(amount)
+    val manualProductValue=if(selectedBeds.isEmpty()) num(manualBedAmount) else 0.0
+    val freightValue=num(freight)
+    val liveTotal=bedTotal + manualProductValue + freightValue
     AlertDialog(onDismissRequest=onDismiss,title={Text(if(old==null)"Novo pedido" else "Editar pedido")},text={Column(Modifier.heightIn(max=560.dp).width(340.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) { LazyColumn(Modifier.weight(1f).fillMaxWidth()) { item {
-        Field("Cliente",customer){customer=it}; Field("Telefone / WhatsApp",phone){phone=it}; Field("Endereço",address){address=it}; Field("Bairro",neighborhood){neighborhood=it}; Field("Produto / observações",details){details=it}; Field("Valor adicional do pedido (R$)",amount){amount=it}
+        Field("Cliente",customer){customer=it}; Field("Contato 1",phone){phone=it}; Field("Contato 2",contact2){contact2=it}; Field("Endereço",address){address=it}; Field("Bairro",neighborhood){neighborhood=it}; Field("Cidade",city){city=it}; Field("Referência",reference){reference=it}; Field("Produto / observações",details){details=it}
+        if(selectedBeds.isEmpty()) Field("Valor da cama / produto (R$)",manualBedAmount){manualBedAmount=it}
+        Field("Frete (R$)",freight){freight=it}
         Text("Forma de pagamento",fontWeight=FontWeight.Bold)
         var paymentExpanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(expanded=paymentExpanded,onExpandedChange={paymentExpanded=it}) {
@@ -701,6 +779,8 @@ private suspend fun resolveOrderRegion(context: android.content.Context, order: 
                 }
             }
         }
+        Text("Valor das camas/produtos: ${money(bedTotal+manualProductValue)}",fontWeight=FontWeight.Medium)
+        Text("Frete: ${money(freightValue)}",fontWeight=FontWeight.Medium)
         Text("Total do pedido: ${money(liveTotal)}",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
         Text("Comissão estimada (informação interna): ${money(estimatedCommission)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
         Text("Data do pedido",fontWeight=FontWeight.Bold)
@@ -731,7 +811,7 @@ private suspend fun resolveOrderRegion(context: android.content.Context, order: 
         } }
         Text("Comissão estimada: ${money(estimatedCommission)}",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
         
-    } } } },confirmButton={Button(onClick={val first=selectedBeds.firstOrNull(); onSave((old?:Order()).copy(customer=customer,phone=phone,address=address,neighborhood=neighborhood,details=details.ifBlank{selectedBeds.joinToString(" + "){it.name}},amount=money(liveTotal),date=date,time=time,paymentMethod=payment,paymentInstallments=if(payment=="Cartão de crédito") installments else 1,productId=first?.productId?:0L,productName=selectedBeds.joinToString(" + "){if(it.quantity>1)"${it.name} x${it.quantity}" else it.name},salePrice=liveTotal,bedItems=selectedBeds))}){Text("Salvar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})
+    } } } },confirmButton={Button(onClick={val first=selectedBeds.firstOrNull(); onSave((old?:Order()).copy(customer=customer,phone=phone,contact2=contact2,address=address,neighborhood=neighborhood,city=city,reference=reference,freight=freightValue,details=details.ifBlank{selectedBeds.joinToString(" + "){it.name}},amount=money(liveTotal),date=date,time=time,paymentMethod=payment,paymentInstallments=if(payment=="Cartão de crédito") installments else 1,productId=first?.productId?:0L,productName=selectedBeds.joinToString(" + "){if(it.quantity>1)"${it.name} x${it.quantity}" else it.name},salePrice=bedTotal+manualProductValue,bedItems=selectedBeds))}){Text("Salvar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})
     if(showOrderDatePicker) {
         DatePickerDialog(
             onDismissRequest={showOrderDatePicker=false},
@@ -751,23 +831,26 @@ private fun normalizeForMatch(value:String)=java.text.Normalizer.normalize(value
 @Composable private fun FinishDialog(order:Order,people:List<Person>,beds:List<BedProduct>,onDismiss:()->Unit,onConfirm:(Order)->Unit) {
     var selected by remember{mutableStateOf(order.deliveryPeople.map{it.id}.toSet())}
     var seller by remember{mutableLongStateOf(order.sellerId)}
+    var manualSellerName by remember(order.id){mutableStateOf(order.sellerName.takeIf{it.isNotBlank() && order.sellerId==0L}.orEmpty())}
     val drivers=people.filter{it.isDriver}; val sellers=people.filter{it.isSeller}
     val matchedBed=beds.firstOrNull{it.id==order.productId} ?: beds.firstOrNull { b ->
         val haystack=normalizeForMatch(order.productName+" "+order.details)
-        haystack.contains(normalizeForMatch(b.name)) && b.name.isNotBlank()
+        val name=normalizeForMatch(b.name)
+        b.name.isNotBlank() && (haystack.contains(name) || name.split(" ").filter{it.length>3}.count{haystack.contains(it)}>=2)
     }
     val orderCommission=if(order.bedItems.isNotEmpty()) order.bedItems.sumOf{it.quantity*it.unitCommission} else matchedBed?.commission?:0.0
     var commissionInput by remember(order.id) { mutableStateOf(if(order.sellerCommission>0) order.sellerCommission.toString() else if(orderCommission>0) orderCommission.toString() else "") }
-    val total=drivers.filter{it.id in selected}.sumOf{it.deliveryFee}; val chosenSeller=sellers.firstOrNull{it.id==seller}
+    val total=drivers.filter{it.id in selected}.sumOf{it.deliveryFee}; val chosenSeller=sellers.firstOrNull{it.id==seller}; val effectiveSellerName=chosenSeller?.name ?: manualSellerName.trim()
     AlertDialog(onDismissRequest=onDismiss,title={Text("Concluir entrega")},text={Column(Modifier.heightIn(max=500.dp).width(330.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
         Text("Quem fez a entrega? (opcional)",fontWeight=FontWeight.Bold)
         LazyColumn(Modifier.weight(1f,false)) { items(drivers) { p -> Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(p.id in selected,{selected=if(it)selected+p.id else selected-p.id}); if(p.photo.isNotBlank()) AsyncImage(p.photo,null,Modifier.size(34.dp).clip(CircleShape)); Column { Text(p.name); Text("${money(p.deliveryFee)} por entrega",style=MaterialTheme.typography.labelSmall) } } } }
         Text("Quem vendeu? (opcional)",fontWeight=FontWeight.Bold)
         Row(verticalAlignment=Alignment.CenterVertically) { RadioButton(seller==0L,{seller=0L}); Text("Não informar vendedor") }
-        sellers.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(seller==p.id,{seller=p.id;commissionInput=orderCommission.toString()});Text(p.name)}}
-        if(chosenSeller!=null) OutlinedTextField(value=commissionInput,onValueChange={commissionInput=it.filter{c->c.isDigit()||c==','||c=='.'}},label={Text("Comissão deste vendedor (R$)")},singleLine=true,modifier=Modifier.fillMaxWidth())
-        Divider(); Text("Total dos entregadores: ${money(total)}"); Text("Comissão do vendedor: ${money(if(chosenSeller!=null)num(commissionInput) else 0.0)}")
-    } },confirmButton={Button(onClick={ val crew=drivers.filter{it.id in selected}.map{AssignedPerson(it.id,it.name,it.photo,it.deliveryFee)}; onConfirm(order.copy(delivered=true,deliveredAt=deliveryTimestampForOrderDate(order.date),deliveryPeople=crew,sellerId=chosenSeller?.id?:0L,sellerName=chosenSeller?.name?:"",sellerPhoto=chosenSeller?.photo?:"",sellerCommission=if(chosenSeller!=null)num(commissionInput) else 0.0)) }){Text("Confirmar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})
+        sellers.forEach{p->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(seller==p.id,{seller=p.id;manualSellerName="";commissionInput=orderCommission.toString()});Text(p.name)}}
+        OutlinedTextField(value=manualSellerName,onValueChange={manualSellerName=it;if(it.isNotBlank())seller=0L},label={Text("Ou informe o nome do vendedor")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        if(effectiveSellerName.isNotBlank()) OutlinedTextField(value=commissionInput,onValueChange={commissionInput=it.filter{c->c.isDigit()||c==','||c=='.'}},label={Text("Comissão deste vendedor (R$)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Divider(); Text("Total dos entregadores: ${money(total)}"); Text("Comissão do vendedor: ${money(if(effectiveSellerName.isNotBlank())num(commissionInput) else 0.0)}")
+    } },confirmButton={Button(onClick={ val crew=drivers.filter{it.id in selected}.map{AssignedPerson(it.id,it.name,it.photo,it.deliveryFee)}; onConfirm(order.copy(delivered=true,deliveredAt=deliveryTimestampForOrderDate(order.date),deliveryPeople=crew,sellerId=chosenSeller?.id?:0L,sellerName=effectiveSellerName,sellerPhoto=chosenSeller?.photo?:"",sellerCommission=if(effectiveSellerName.isNotBlank())num(commissionInput) else 0.0)) }){Text("Confirmar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})
 }
 
 @Composable private fun PersonDialog(old:Person,onDismiss:()->Unit,onSave:(Person)->Unit) {
@@ -778,14 +861,14 @@ private fun normalizeForMatch(value:String)=java.text.Normalizer.normalize(value
 }
 
 @Composable private fun BedDialog(old:BedProduct,onDismiss:()->Unit,onSave:(BedProduct)->Unit) {
-    var name by remember{mutableStateOf(old.name)}
-    var commission by remember{mutableStateOf(if(old.commission==0.0)"" else old.commission.toString())}
-    var price by remember{mutableStateOf(if(old.price==0.0)"" else old.price.toString())}
-    var photo by remember{mutableStateOf(old.photo)}
+    var name by remember(old.id){mutableStateOf(old.name)}
+    var commission by remember(old.id){mutableStateOf(if(old.commission==0.0)"" else old.commission.toString())}
+    var price by remember(old.id){mutableStateOf(if(old.price==0.0)"" else old.price.toString())}
+    var photo by remember(old.id){mutableStateOf(old.photo)}
     val context=LocalContext.current
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri!=null){ try{context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};photo=uri.toString()} }
     AlertDialog(onDismissRequest=onDismiss,title={Text("Cadastro de cama")},text={Column(Modifier.heightIn(max=500.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        if(photo.isNotBlank()) AsyncImage(photo,null,Modifier.fillMaxWidth().height(130.dp).clip(RoundedCornerShape(12.dp)))
+        if(photo.isNotBlank()) Text("Foto selecionada. Ela será mantida ao salvar.",style=MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick={picker.launch(arrayOf("image/*"))}) { Icon(Icons.Default.AddPhotoAlternate,null); Text("Adicionar foto da cama") }
         Field("Nome / modelo",name){name=it}; Field("Preço padrão (R$)",price){price=it}; Field("Comissão padrão (R$)",commission){commission=it}
     }},confirmButton={Button(onClick={onSave(old.copy(name=name,price=num(price),commission=num(commission),photo=photo))},enabled=name.isNotBlank()){Text("Salvar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})

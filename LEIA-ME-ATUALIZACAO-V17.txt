@@ -1,0 +1,45 @@
+ENTREGA FÁCIL — VERSÃO 17 / 3.2
+
+Esta atualização corrige problemas relatados após o teste da versão 16.
+
+ALTERAÇÕES
+1. Cabeçalho da tela Pedidos simplificado. As ações Rotas, Regiões e Compartilhar foram agrupadas no menu de opções para evitar uma faixa superior larga e desproporcional.
+2. Ao tocar em um cartão, o pedido abre em uma janela ampliada, em primeiro plano e com rolagem. A reorganização por pressionar e arrastar foi mantida.
+3. Cadastro do pedido agora possui Contato 1, Contato 2, endereço, bairro, cidade e referência em campos separados.
+4. Valor da cama e frete são armazenados separadamente. O total do pedido é calculado como valor das camas + frete.
+5. A tela de conferência da importação permite revisar contato 2, cidade, referência, valor da cama, frete e total.
+6. Parser aprimorado para rótulos sem dois-pontos, como “Cliente Raimundo” e “Contato+55...”, endereço dividido em várias linhas, município e referência.
+7. Parser reconhece valores como “$370 (cama) + $100 (frete)” e “Total $470”, separando R$ 370 de produto, R$ 100 de frete e R$ 470 de total.
+8. Ao concluir a entrega, o usuário pode selecionar um vendedor cadastrado ou digitar o nome de um vendedor não cadastrado e informar sua comissão.
+9. Vendas e Financeiro passam a considerar pedidos entregues com valor de produto mesmo quando o produto não foi associado a um item do catálogo.
+10. Rotas do Google Maps passam a enviar a primeira entrega como origem, as intermediárias como paradas e a última como destino. A tela informa a limitação do Waze para navegação com múltiplos destinos.
+11. Endereços para mapa e classificação regional agora incluem cidade e referência.
+12. Edição do catálogo de camas foi ajustada para não renderizar a foto dentro do diálogo de edição; a foto continua preservada no cadastro. Os campos do diálogo são vinculados ao ID do item.
+
+TESTE DO EXEMPLO ENVIADO
+Entrada: cama casal espumas preta lisa; Raimundo Felipe; telefone +55 85 9181-0699; Rua Rio Cocó, nº 524; bairro Caracanga; Itaitinga; referência Ponta da Serra; cama R$ 370; frete R$ 100; total R$ 470; Pix.
+
+Resultado verificado no parser:
+- Cliente: Raimundo Felipe
+- Contato 1: +55 85 9181-0699
+- Endereço: Rua Rio Cocó, N 524
+- Bairro: Caracanga
+- Cidade: Itaitinga
+- Referência: Ponta da Serra
+- Valor da cama: R$ 370,00
+- Frete: R$ 100,00
+- Total: R$ 470,00
+- Pagamento: Pix
+
+VALIDAÇÃO E LIMITAÇÕES
+- O parser e o catálogo foram compilados e testados separadamente com o pedido enviado e com um lote de dois pedidos.
+- A sintaxe Kotlin foi verificada sem erros de sintaxe. Não foi possível executar a compilação Android completa neste ambiente porque não há Android SDK nem Gradle instalados.
+- A compilação final deve ser feita pelo GitHub Actions. Se aparecer erro, envie o log completo da etapa que falhou.
+- O Google Maps suporta rota com várias paradas, sujeito aos limites do aplicativo/URL e à disponibilidade dos endereços. O Waze não oferece uma rota multiparada equivalente: esta versão abre a primeira entrega no Waze e informa a limitação.
+- A geocodificação depende dos serviços do Android e da qualidade do endereço. O catálogo offline cobre apenas parte dos bairros e municípios.
+- O problema de encerramento ao editar camas foi mitigado removendo a prévia da imagem do diálogo e vinculando os campos ao ID do cadastro, mas precisa ser confirmado no aparelho; se ainda ocorrer, envie a mensagem/registro do erro.
+
+INSTALAÇÃO
+- Não desinstale a versão anterior antes de instalar a nova, para preservar os dados locais.
+- Substitua os arquivos do repositório pelos arquivos desta pasta, mantendo também .github/workflows/android.yml.
+- Gere o APK Release pelo GitHub Actions e instale o APK assinado produzido pelo fluxo.
